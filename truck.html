@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>外免切替 実技試験シミュレーター（AT・トラック）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 試験場の運転シミュレーター。日本語とインドネシア語を並べ、候補者が一人で練習できる
+   IDEA: 運転席から見た3Dの試験コース。止まって操作を選ぶと、そのとおりに車と視線が動く
+   PICTURE: 運転席視点の3D画面が主役。左下に上から見た小窓、右上に速度計
+   COLOUR and TYPE: 空色・芝・アスファルト、YSのピンク帯、太い游ゴシック。インドネシア語は一段小さく青みの灰色
+   LAYOUT: 画面いっぱいのゲーム領域、上に計器と試験官、下に選択肢パネル */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15121a);--card:light-dark(#fff,#221c26);--soft:light-dark(#fdf0f5,#2c2230);
+--ink:light-dark(#1a1418,#f3eef2);--sub:light-dark(#4a4048,#cfc4cc);--idc:light-dark(#2f5f8a,#9cc8ef);--line:light-dark(#e6d6de,#43384a);
+--pink:#e2447c;--pink2:#f28cb1;--ok:light-dark(#137a43,#4fd18b);--warn:light-dark(#b85c00,#ffb057);--stop:light-dark(#c4202b,#ff6b72)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:700 16px/1.55 "Yu Gothic","游ゴシック",YuGothic,"Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif;overflow-x:clip}
+.id{display:block;font-weight:500;font-size:.86em;color:var(--idc);line-height:1.4;margin-top:1px}
+.bar{background:linear-gradient(90deg,var(--pink),var(--pink2));color:#fff;padding:12px max(3vw,14px);display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.bar h1{margin:0;font-size:clamp(19px,2.8vw,26px);font-weight:900;line-height:1.2}.bar small{font-size:14px}.bar .id{color:#fff;opacity:.95;display:inline;font-size:14px}
+main{max-width:1240px;margin:0 auto;padding:clamp(14px,2.5vw,28px) max(3vw,14px)}
+button{font:inherit;cursor:pointer;border-radius:12px;min-height:46px}
+button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.btn{background:var(--pink);color:#fff;border:0;padding:10px 24px;font-size:17px;font-weight:900}.btn .id{color:#fff}
+.btn.ghost{background:transparent;color:var(--pink);border:2px solid var(--pink)}.btn.ghost .id{color:var(--pink)}
+h2{font-size:clamp(24px,3.4vw,34px);line-height:1.2;margin:0 0 12px;font-weight:900;text-wrap:balance}
+h3{font-size:19px;margin:0 0 8px;font-weight:900}p{margin:0 0 10px}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);align-items:start}
+.box{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:18px 20px}.soft{background:var(--soft);border:0}
+ul.rules,ol.rules{margin:0;padding-left:1.3em}.rules li{margin:6px 0}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.mode{text-align:left;background:var(--card);border:3px solid var(--line);padding:16px;color:var(--ink)}
+.mode b{display:block;font-size:20px;color:var(--pink);font-weight:900}.mode span{font-size:15px;color:var(--sub);display:block}.mode:hover{border-color:var(--pink)}
+.scn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.scn button{text-align:left;background:var(--card);color:var(--ink);border:2px solid var(--line);padding:8px 12px;font-size:15px;line-height:1.35}.scn button:hover{border-color:var(--pink)}.scn button .id{font-size:12px}
+.timer{display:flex;align-items:center;gap:10px;margin:2px 0 6px}.timer b{font-size:22px;color:var(--pink);min-width:2.2em;font-variant-numeric:tabular-nums}.timer i{flex:1;height:10px;background:var(--soft);border-radius:5px;overflow:hidden;position:relative}.timer i s{position:absolute;inset:0 auto 0 0;background:var(--pink);width:100%}
+.moving{position:absolute;inset:0;background:rgba(15,12,18,.82);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:20px;font-weight:900;z-index:4;text-align:center;padding:20px}.moving .id{color:#bcd9f2}
+.lg{display:flex;gap:8px;flex-wrap:wrap}.lg input{flex:1 1 200px;font:inherit;font-size:17px;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);min-height:48px}.lg input:focus{outline:3px solid var(--pink);border-color:var(--pink)}
+.whorow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.need{animation:shake .4s}@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.stopk{color:var(--stop)}.okk{color:var(--ok)}.wk{color:var(--warn)}
+.ctl{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}.ctl>span{flex:1 1 220px;font-size:15px;color:var(--sub)}
+.ctl button{min-height:40px;background:var(--card);color:var(--ink);border:2px solid var(--line);padding:4px 12px;font-size:14px;line-height:1.25}.ctl button .id{font-size:12px}
+/* game */
+#game{position:relative;height:min(80vh,780px);min-height:540px;border-radius:18px;overflow:hidden;background:#bfdcf5;border:2px solid var(--line)}
+#three{position:absolute;inset:0}#three canvas{display:block;width:100%!important;height:100%!important}
+.inset{position:absolute;left:10px;bottom:10px;width:min(30%,280px);aspect-ratio:4/3;border-radius:12px;overflow:hidden;border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.25);background:#dfe8d8}
+.inset svg{width:100%;height:100%;display:block}
+.inset b{position:absolute;left:6px;top:4px;font-size:11px;background:rgba(255,255,255,.85);border-radius:6px;padding:0 5px;color:#1a1418}
+.flat .inset{inset:0;width:auto;aspect-ratio:auto;border:0;border-radius:0}.flat .inset b{display:none}
+.hud{position:absolute;left:10px;right:10px;top:10px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;align-items:flex-start}
+.pane{background:rgba(20,16,22,.82);color:#fff;border-radius:14px;padding:8px 12px}
+.pane .lab{font-size:12px;opacity:.85;line-height:1.2;white-space:nowrap}
+.score b{font-size:34px;line-height:1;font-weight:900}
+.meter{position:relative;height:8px;width:130px;background:#4a4048;border-radius:4px;margin-top:5px;overflow:hidden}.meter i{position:absolute;inset:0 auto 0 0;background:#4fd18b;transition:width .4s}.meter s{position:absolute;left:70%;top:0;bottom:0;width:2px;background:#fff}
+.pend{font-size:12px;color:#ffb057;margin-top:3px;max-width:180px}
+.dash{display:flex;gap:12px;align-items:center}
+.spd b{font-size:34px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}.spd small{font-size:13px}
+.ind{display:flex;gap:6px;align-items:center;font-size:13px}
+.ar{font-size:22px;opacity:.25;line-height:1}.ar.on{opacity:1;color:#ffb22e}
+.ic{border:1px solid #6b6170;border-radius:6px;padding:1px 6px;font-size:12px;opacity:.45;text-align:center;line-height:1.2}.ic small{display:block;font-size:9px;font-weight:500}
+.ic.on{opacity:1;border-color:#4fd18b;color:#9ff0c2}.ic.bad{opacity:1;border-color:#ff6b72;color:#ffb3b6}
+.gear b{font-size:18px}
+.say{position:absolute;left:50%;transform:translateX(-50%);top:96px;width:max-content;max-width:min(680px,92%);background:#fff;color:#1a1418;border:3px solid var(--pink);border-radius:14px;padding:8px 14px;font-size:17px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.say:empty{display:none}.say .who{color:var(--pink);font-size:13px;display:block}.say .id{color:#2f5f8a}
+.toast{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);pointer-events:none;display:grid;gap:6px;justify-items:center;width:90%}
+.toast div{background:#fff;color:#1a1418;border:3px solid currentColor;border-radius:12px;padding:6px 14px;font-size:20px;font-weight:900;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,.2);animation:pop .25s}
+.toast .id{color:#2f5f8a;font-size:14px}
+@keyframes pop{from{transform:scale(.8);opacity:0}}
+.mir{position:absolute;border:5px solid #1b1b1b;pointer-events:none;box-shadow:0 3px 10px rgba(0,0,0,.45);transition:border-color .2s}
+.mir.room{top:10px;left:41%;transform:translateX(-50%);width:min(27%,290px);height:72px;border-radius:12px}
+.mir.side{top:40%;width:min(17%,170px);height:92px;border-radius:14px 14px 26px 26px}.mir.l{left:10px}.mir.r{right:10px}
+.mir.hl{border-color:#ffb22e;box-shadow:0 0 0 4px rgba(255,178,46,.5)}
+.belt{position:absolute;right:20%;bottom:-12%;width:46px;height:62%;background:linear-gradient(90deg,#222,#4b4b4b 45%,#2a2a2a);border-radius:6px;transform:rotate(36deg) translateY(40%);transform-origin:bottom center;opacity:0;transition:opacity .6s,transform .9s;pointer-events:none}
+.belt.on{opacity:.96;transform:rotate(36deg) translateY(0)}
+#game.nodrv .mir,#game.nodrv .belt,#game.flat .mir,#game.flat .belt{display:none}
+.flash{position:absolute;inset:0;border:10px solid #ff2d3a;pointer-events:none;opacity:0;transition:opacity .2s}.flash.on{opacity:1}
+.mini{position:absolute;right:10px;bottom:10px;width:150px;background:rgba(255,255,255,.88);border-radius:12px;padding:4px}.mini svg{display:block;width:100%;height:auto}
+.panel{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;width:min(680px,calc(100% - 20px));max-height:calc(100% - 140px);overflow:auto;background:var(--card);color:var(--ink);border-radius:16px;padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.3);border:3px solid var(--pink);z-index:3}
+.sayp{background:var(--soft);border-left:6px solid var(--pink);border-radius:10px;padding:8px 12px;margin:6px 0 10px;font-size:18px;font-weight:900;line-height:1.45}.sayp .who{color:var(--pink);font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sayp button{min-height:32px;font-size:12px;padding:2px 10px;border:2px solid var(--pink);background:var(--card);color:var(--pink);border-radius:8px}
+#game.asking .say{display:none}
+.panel .stage{font-size:14px;color:var(--pink);font-weight:900}.panel .stage .id{display:inline;margin-left:6px}
+.qtxt{font-size:clamp(18px,2.2vw,21px);font-weight:900;line-height:1.4;margin:4px 0 10px}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;background:var(--card);color:var(--ink);border:2px solid var(--line);padding:10px 14px;font-size:16px;font-weight:700;line-height:1.45}
+.opt:hover{border-color:var(--pink);background:var(--soft)}
+.fbh{font-size:20px;font-weight:900;margin:0 0 6px}
+.rule{font-size:14px;color:var(--sub)}
+.case{display:inline-block;margin-top:4px;font-size:13px;background:var(--soft);border-radius:8px;padding:3px 8px}
+.row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;flex-wrap:wrap}
+.big{font-size:clamp(56px,10vw,96px);font-weight:900;line-height:1}.verdict{font-size:clamp(26px,4vw,38px);font-weight:900;line-height:1.2}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:left;vertical-align:top}th{background:var(--soft);font-weight:900}td.n{text-align:right;white-space:nowrap;font-weight:900}
+.src{font-size:13px;color:var(--sub);margin-top:22px;line-height:1.6;font-weight:500}
+.hide{display:none!important}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.modes{grid-template-columns:minmax(0,1fr)}#game{height:84vh;border-radius:12px}.mini{display:none}.inset{width:42%}.say{top:150px;font-size:15px}.mir.room{top:84px;left:50%;width:52%;height:54px}.mir.side{width:24%;height:62px;top:46%}.belt{width:30px}.score b,.spd b{font-size:26px}.meter{width:90px}.dash{gap:8px}.ind .ic{display:none}.toast div{font-size:17px}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--sub)}}
+@media(max-width:600px){
+ #run:not(.hide){position:fixed;inset:0;z-index:50;background:#111;display:flex;flex-direction:column}
+ #run .ctl{margin:0;padding:6px 6px;background:var(--bg);flex:none;gap:6px;flex-wrap:nowrap}#run .ctl>span{display:none}
+ #run .ctl button{flex:1;min-height:38px;padding:2px 4px;font-size:13px}#run .ctl button .id{font-size:10px}
+ #game{flex:1;height:auto!important;min-height:0!important;border-radius:0!important;border:0!important}
+ .hud{top:6px;left:6px;right:6px}.pane{padding:5px 9px;border-radius:10px}.score b,.spd b{font-size:24px}.meter{width:80px}.pane .lab{font-size:10px}
+ .say{top:62px;font-size:15px;padding:6px 10px}
+ .inset{width:34%;left:6px;bottom:6px;border-width:2px}.inset b{font-size:9px}
+ .panel{bottom:6px;width:calc(100% - 12px);max-height:62%;padding:10px 12px;border-width:2px}
+ .qtxt{font-size:17px;margin:2px 0 8px}.opt{font-size:15px;padding:8px 11px}.opt .id{font-size:.82em}
+ .sayp{font-size:15px;padding:6px 10px;margin:4px 0 8px}.fbh{font-size:18px}.panel p{font-size:15px}
+ .toast{top:36%}.toast div{font-size:16px;padding:5px 10px}
+ .belt{right:12%}
+}
+body.running{overflow:hidden}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}.toast div{animation:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="bar"><h1>外免切替 実技試験シミュレーター（AT・トラック）</h1><span class="id">Simulator Ujian Praktik Konversi SIM Asing (truk matik)</span><small>府中試験場想定コース・準中型トラック（AT）・場内</small></div>
+<main>
+<section id="start">
+ <div class="grid">
+  <div>
+   <h2>ATトラックの運転席から、試験コースを1周しよう<span class="id">Kemudikan truk matik satu putaran dari kursi pengemudi</span></h2>
+   <p>運転席の高いトラック（準中型・AT・平ボディ）で走ります。準中型・中型の試験車両は令和8年4月からAT車になりました。試験官の指示や確認の場面で車が止まり、選択肢が出ます。選んだとおりに車と視線が動き、本番と同じ基準で採点されます。<span class="id">Anda mengemudikan truk (menengah ringan, matik, bak terbuka) dengan kursi tinggi. Sejak April 2026 kendaraan ujian kelas menengah menjadi matik. Saat ada instruksi atau pemeriksaan, mobil berhenti dan muncul pilihan. Mobil dan arah pandangan bergerak sesuai pilihan Anda, lalu dinilai dengan standar yang sama seperti ujian sungguhan.</span></p>
+   <div class="box soft" style="margin:14px 0">
+    <h3>試験のルール<span class="id">Aturan ujian</span></h3>
+    <ul class="rules">
+     <li>持ち点<b>100点</b>からの減点方式。<b>70点以上</b>で合格<span class="id">Mulai dari 100 poin lalu dikurangi. Lulus jika 70 poin ke atas</span></li>
+     <li>減点が<b>30点を超えた</b>時点で「減点超過」＝試験中止<span class="id">Jika pengurangan lebih dari 30 poin, ujian langsung dihentikan</span></li>
+     <li class="stopk">逆走・一時不停止・踏切不停止・脱輪大などは<b>一発で試験中止</b><span class="id">Melawan arus, tidak berhenti di STOP, tidak berhenti di perlintasan, roda keluar besar = langsung dihentikan</span></li>
+     <li>合図などの<b>特別減点</b>は1回目は保留。同じミスの2回目で1回目もさかのぼって減点<span class="id">Pengurangan khusus (mis. sein): kali pertama ditunda, jika salah yang sama ke-2 kali, kali pertama ikut dihitung</span></li>
+     <li>目視の場面では<b>首を振った方向に画面が向きます</b><span class="id">Saat memeriksa dengan mata, layar menoleh ke arah kepala Anda</span></li>
+    </ul>
+   </div>
+   <div class="box" id="loginBox" style="margin-bottom:12px">
+    <h3>ログイン<span class="id">Masuk</span></h3>
+    <p style="font-size:15px">会社から受け取ったIDとパスワードを入力してください。練習した回数が記録されます。<span class="id">Masukkan ID dan kata sandi yang diberikan perusahaan. Jumlah latihan akan dicatat.</span></p>
+    <form class="lg" id="loginForm"><input id="idIn" maxlength="20" placeholder="ID（例：YS0001）" autocomplete="username" autocapitalize="characters" spellcheck="false" aria-label="ID"><input id="pwIn" type="password" maxlength="40" placeholder="パスワード / Kata sandi" autocomplete="current-password" aria-label="パスワード"><button class="btn" id="loginGo" type="submit">ログイン<span class="id">Masuk</span></button></form>
+    <p id="loginMsg" class="stopk" style="font-size:15px;margin:8px 0 0" role="alert"></p>
+   </div>
+   <div class="box soft hide" id="whoBox" style="margin-bottom:12px"><div class="whorow"><div>ログイン中 / Masuk sebagai：<b id="whoName"></b></div><button type="button" id="logout" class="btn ghost" style="min-height:36px;padding:2px 12px;font-size:14px">ログアウト<span class="id">Keluar</span></button></div>
+    <div id="whoCount" style="font-size:14px;color:var(--sub);margin-top:4px"></div></div>
+   <div class="modes">
+    <button class="mode" data-mode="exam"><b>本番モード</b><b class="id" style="font-size:15px">Mode ujian</b><span>1問5秒の制限時間。時間切れは間違いとして採点。中止項目をやったら終了。解説は最後にまとめて表示</span><span class="id">Batas waktu 5 detik per soal. Jika habis, dianggap salah. Pelanggaran berat = ujian selesai. Penjelasan ditampilkan di akhir</span></button>
+    <button class="mode" data-mode="practice"><b>練習モード</b><b class="id" style="font-size:15px">Mode latihan</b><span>時間制限なし。中止になっても最後まで走り、1問ずつ解説を見られる</span><span class="id">Tanpa batas waktu. Tetap jalan sampai akhir dan lihat penjelasan tiap soal</span></button>
+    <button class="mode" id="scnBtn" type="button" style="grid-column:1/-1"><b>場面別練習</b><b class="id" style="font-size:15px">Latihan per adegan</b><span>苦手な場面だけを選んで、その問題だけを解く</span><span class="id">Pilih adegan yang sulit dan kerjakan soal adegan itu saja</span></button>
+   </div>
+   <div class="box hide" id="scnBox" style="margin-top:12px"><h3>場面を選んでください<span class="id">Pilih adegan</span></h3><div class="scn" id="scnList"></div>
+   </div>
+  </div>
+  <div><div class="box">
+   <h3>不合格の主な原因（自社受験データより）<span class="id">Penyebab utama gagal (data peserta perusahaan kami)</span></h3>
+   <p style="color:var(--sub);font-size:15px">7名の平均受験回数は2.7回。不合格の多くは点数の積み上げではなく「一発中止」でした。<span class="id">Rata-rata 2,7 kali ujian (7 orang). Sebagian besar gagal karena langsung dihentikan, bukan karena poin menumpuk.</span></p>
+   <ol class="rules" style="font-size:17px">
+    <li><span class="stopk">右折後に対向車線へ入る（逆走）＝中止</span><span class="id">Setelah belok kanan masuk jalur berlawanan (melawan arus) = dihentikan</span></li>
+    <li><span class="stopk">停止線の真上・不完全な一時停止＝中止</span><span class="id">Berhenti di atas garis / tidak berhenti total = dihentikan</span></li>
+    <li><span class="stopk">踏切の停止位置ミス＝中止</span><span class="id">Salah posisi berhenti di perlintasan kereta = dihentikan</span></li>
+    <li><span class="stopk">縁石に乗ったまま進む（脱輪大）＝中止</span><span class="id">Jalan terus di atas kanstin (roda keluar besar) = dihentikan</span></li>
+    <li><span class="wk">坂道発進の後退（逆行）＝10点〜中止</span><span class="id">Mobil mundur saat start di tanjakan = −10 sampai dihentikan</span></li>
+    <li><span class="wk">首を振らない安全確認＝場面ごとに10点</span><span class="id">Memeriksa tanpa menoleh = −10 setiap kejadian</span></li>
+   </ol>
+  </div></div>
+ </div>
+</section>
+
+<section id="run" class="hide">
+ <div class="ctl"><span>試験官の指示が出たら、運転操作を選んでください<span class="id">Saat penguji memberi instruksi, pilih tindakan mengemudi</span></span><button id="voice">音声 ON<span class="id">Suara</span></button><button id="view">視点切替<span class="id">Ganti sudut</span></button><button id="fast">倍速 OFF<span class="id">Cepat ×2</span></button><button id="quit">やめる<span class="id">Berhenti</span></button></div>
+ <div id="game">
+  <div id="three"></div>
+  <div class="inset"><svg id="world" preserveAspectRatio="xMidYMid slice" aria-label="上から見た図"></svg><b>上から見た図 / Dari atas</b></div>
+  <div class="belt" id="belt"></div>
+  <div class="flash" id="flash"></div>
+  <div class="toast" id="toast"></div>
+  <div class="hud">
+   <div class="pane score"><div class="lab">持ち点 / Nilai</div><b id="ptsv">100</b><div class="meter"><i id="mbar" style="width:100%"></i><s></s></div><div class="pend" id="pend"></div></div>
+   <div class="pane dash">
+    <div class="spd"><b id="spd">0</b><small> km/h</small></div>
+    <div class="gear"><div class="lab">ギア / Gigi</div><b id="gear">N</b></div>
+    <div class="ind"><span class="ar" id="bl">◀</span><span class="ar" id="br">▶</span><span class="ic" id="i-belt">ベルト<small>Sabuk</small></span><span class="ic" id="i-eng">エンジン<small>Mesin</small></span><span class="ic on" id="i-hb">手B<small>Rem tgn</small></span><span class="ic" id="i-win">窓<small>Jendela</small></span></div>
+   </div>
+  </div>
+  <div class="say" id="say"></div>
+  <div class="mini"><svg id="mini" viewBox="0 0 2450 1850"></svg></div>
+  <div class="panel hide" id="panel"></div><div class="moving hide" id="moving"></div>
+ </div>
+</section>
+
+<section id="result" class="hide"></section>
+<p class="src">出典：警察庁丁運発第44号（令和5年3月30日）別添「運転免許技能試験に係る採点基準の運用の標準」／運転免許技能試験実施基準（警察庁丙運発第18号・令和7年2月28日）。コースは府中試験場の実コース図が非公開のため、実施基準の課題と自社受験者の報告から再構成した推定モデルです（距離は画面上で短縮）。準中型・中型の技能試験車両は令和8年4月1日からAT車（警察庁通達による）。外周の速度指定区間は最高50km/h。当日は試験官のコース指示に従ってください。点数は場内試験の値です。</p>
+</main>
+
+<script src="config.js"></script>
+<script src="gs.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const D={"安全措置不適（シートベルト）": "Tindakan keselamatan kurang (sabuk pengaman)", "シートベルト未着用。特別減点ではないので1回で即10点": "Tidak memakai sabuk pengaman. Bukan pengurangan khusus, jadi langsung −10 sekali salah", "運転姿勢不良": "Posisi mengemudi salah", "シート調節不適・片手ハンドル等": "Kursi tidak disetel, setir dipegang satu tangan, dll.", "アクセルむら": "Gas tidak stabil", "急発進（概ね0.4G超）・空ぶかし": "Start mendadak (lebih dari ±0,4G) / menggas tanpa perlu", "逆行（中）": "Mundur (sedang)", "0.5m以上1m未満の後退。1m以上（または危険）なら逆行大＝中止": "Mobil mundur 0,5–1 m. Jika 1 m atau lebih (atau berbahaya) = mundur besar = ujian dihentikan", "課題速度（指定区間）": "Kecepatan tugas (bagian khusus)", "速度指定区間を指示速度より概ね5km/h以上遅く走行（場内は1回10点）": "Di bagian dengan kecepatan yang ditentukan, ±5 km/jam atau lebih lambat dari instruksi (−10 sekali)", "速度超過": "Melebihi batas kecepatan", "指定最高速度・指示速度を超えた": "Melebihi kecepatan maksimum / kecepatan yang diinstruksikan", "発進合図不履行": "Tidak memberi isyarat saat mulai jalan", "合図しない・継続しない・戻さない。特別減点": "Tidak menyalakan sein, tidak terus menyala, atau lupa mematikan. Pengurangan khusus", "進路変更合図不履行": "Tidak memberi isyarat saat pindah jalur", "合図しない・時機が悪い・戻さない。特別減点": "Tidak menyalakan sein, waktunya salah, atau lupa mematikan. Pengurangan khusus", "右左折合図不履行": "Tidak memberi isyarat belok", "安全不確認": "Tidak memeriksa keselamatan", "首を振る直接目視がない。ミラーだけでは確認とみなされない。場面ごとに10点": "Tidak menoleh untuk melihat langsung. Hanya melihat spion tidak dianggap memeriksa. −10 setiap kejadian", "惰力走行": "Meluncur tanpa tenaga mesin", "クラッチを切っての惰性走行（下り坂は1回目から減点）。特別減点": "Menginjak kopling dan meluncur (di turunan langsung dikurangi dari kali pertama). Pengurangan khusus", "通過不能": "Tidak bisa melewati", "狭路コースで切り返し4回、または通過できない": "Di jalur sempit, koreksi maju-mundur 4 kali atau tidak bisa melewati", "脱輪（小）": "Roda keluar (kecil)", "縁石に車輪が接触。接触した車輪の数ごとに5点": "Roda menyentuh kanstin (batu tepi jalan). −5 untuk setiap roda", "脱輪（大）": "Roda keluar (besar)", "乗り上げ・落輪後1.5m以上走行。「縁石に触れたまま進む」がこれ": "Setelah naik kanstin/roda jatuh, mobil terus berjalan 1,5 m atau lebih. \"Jalan terus sambil menyentuh kanstin\" termasuk ini", "停止位置不適": "Posisi berhenti salah", "停止線の概ね2m以上手前で停止／発着点ポールから0.3m以上ずれ": "Berhenti ±2 m atau lebih sebelum garis berhenti / bergeser 0,3 m atau lebih dari tiang titik start", "側方等間隔不保持": "Jarak samping tidak cukup", "可動物と概ね1m、不動物と0.5mの間隔を保たない": "Tidak menjaga jarak ±1 m dari benda bergerak, 0,5 m dari benda diam", "右側通行": "Berjalan di sisi kanan", "道路の中央から右を通行した、または通行しようとした": "Berjalan, atau mencoba berjalan, di sisi kanan dari tengah jalan", "進路変更違反（狭路）": "Pindah jalur salah (jalur sempit)", "狭路入口30m手前までに左寄せしない・入口直前の右振り": "Tidak merapat ke kiri sampai 30 m sebelum pintu jalur sempit / membuka ke kanan tepat sebelum masuk", "進路変更違反（交差点）": "Pindah jalur salah (persimpangan)", "右左折前に寄せない・寄せ完了が30m未満・直前の逆振り": "Tidak merapat sebelum belok / merapat kurang dari 30 m sebelumnya / membuka ke arah berlawanan", "右左折方法違反": "Cara belok salah", "右折で交差点中心の外側を通る（大回り）": "Saat belok kanan, lewat di luar titik tengah persimpangan (belok terlalu lebar)", "安全進行違反": "Tidak berjalan dengan aman", "状況に応じた安全な速度・方法で進行しない": "Tidak berjalan dengan kecepatan dan cara yang aman sesuai situasi", "徐行違反": "Tidak jalan pelan (徐行)", "右左折時・見通しの悪い交差点・坂の頂上などで徐行しない。20点と重い": "Tidak jalan sangat pelan saat belok, di persimpangan yang terhalang, di puncak tanjakan, dll. −20, berat", "優先判断不良": "Salah menilai prioritas", "優先車に減速などをさせた（妨害までいかない場合）": "Membuat kendaraan prioritas mengurangi kecepatan (belum sampai menghalangi)", "指定場所不停止（一時不停止）": "Tidak berhenti di tempat wajib berhenti", "停止線の直前で止まらない。車体の一部が停止線を越えて止まった場合も中止": "Tidak berhenti tepat sebelum garis berhenti. Berhenti dengan sebagian badan mobil melewati garis juga = dihentikan", "踏切不停止等": "Tidak berhenti di perlintasan kereta", "停止線の直前〜概ね2m手前の範囲で止まらない。線を越えて止まっても中止": "Tidak berhenti di antara tepat sebelum garis sampai ±2 m sebelumnya. Berhenti melewati garis juga = dihentikan", "踏切内変速": "Pindah gigi di perlintasan", "車体の半分以上が踏切を出る前の変速（MT車）": "Pindah gigi sebelum separuh mobil keluar dari perlintasan (mobil manual)", "駐停車方法違反": "Cara berhenti/parkir salah", "発着点で左端から0.3m以上離れる・車体が平行でない": "Di titik start berjarak 0,3 m atau lebih dari tepi kiri / mobil tidak sejajar", "駐車措置違反": "Tindakan parkir salah", "降車時にハンドブレーキ・エンジン停止・ギアのいずれかが不適切": "Saat turun, rem tangan / mematikan mesin / posisi gigi tidak tepat", "乗車〜発進準備": "Naik mobil – persiapan jalan", "発進→外周へ合流": "Mulai jalan → masuk jalan utama", "外周直線（速度指定）": "Jalan lurus (kecepatan ditentukan)", "信号交差点で右折": "Belok kanan di lampu lalu lintas", "坂道発進": "Start di tanjakan", "踏切": "Perlintasan kereta api", "S字→クランク": "Jalur S → jalur engkol (crank)", "一時停止の交差点": "Persimpangan dengan rambu STOP", "駐車車両の回避": "Menghindari mobil parkir", "横断歩道": "Zebra cross", "見通しの悪い交差点": "Persimpangan dengan pandangan terhalang", "発着点に停車〜降車": "Berhenti di titik finish – turun", "目視：": "Lihat: ", "縁石に接触": "Menyentuh kanstin", "特別減点：1回目は保留（同じミス2回目で加算）": "Pengurangan khusus: kali pertama ditunda (dikurangi jika salah yang sama ke-2 kali)", "特別減点：2回目のため1回目にさかのぼって加算": "Pengurangan khusus: kali ke-2, jadi kali pertama juga dihitung", "減点超過（減点30点超）": "Pengurangan melebihi batas (lebih dari 30 poin)", "結果を見る": "Lihat hasil", "続ける": "Lanjut", "目視：後方": "Lihat: belakang", "ドアを開ける": "Buka pintu", "目視：後方（開けた後）": "Lihat: belakang (setelah membuka pintu)", "それでは試験を始めます。乗車してください。": "Ujian akan dimulai. Silakan naik ke mobil.", "車に乗るとき、どうする？": "Saat naik ke mobil, apa yang Anda lakukan?", "車の前後を回って周りを確認し、後方を目視してからドアを開けて乗る": "Berjalan memutari depan/belakang mobil untuk memeriksa sekitar, menoleh ke belakang, lalu membuka pintu dan naik", "乗車前の周囲確認と、ドアを開ける前の後方目視が基本。試験はここから採点されています。": "Memeriksa sekitar sebelum naik dan menoleh ke belakang sebelum membuka pintu adalah dasar. Penilaian sudah dimulai dari sini.", "すぐ運転席のドアを開けて乗る": "Langsung membuka pintu pengemudi dan naik", "ドアを開ける前の後方確認がない。自転車などがぶつかる危険があり安全不確認になります。": "Tidak memeriksa belakang sebelum membuka pintu. Bisa tertabrak sepeda, dll. → tidak memeriksa keselamatan.", "ドアを開けてから後ろを振り返る": "Membuka pintu dulu, baru menoleh ke belakang", "確認は「開ける前」。開けてからでは遅いと判断されます。": "Pemeriksaan harus \"sebelum membuka\". Setelah dibuka sudah terlambat.", "乗車しました。発進までの手順は？": "Sudah naik. Bagaimana urutan sampai mulai jalan?", "シート調節 → ミラー調節 → シートベルト → ブレーキを踏んでエンジン始動": "Setel kursi → setel spion → pakai sabuk pengaman → injak rem lalu nyalakan mesin", "この順番をルーティンに。体に合ったシートでないとミラーも正しく合わせられません。": "Jadikan urutan ini kebiasaan. Kalau kursi tidak pas, spion juga tidak bisa disetel dengan benar.", "シート調節": "Setel kursi", "ミラー調節": "Setel spion", "シートベルト": "Sabuk pengaman", "エンジン始動": "Nyalakan mesin", "シートとミラーを合わせてエンジン始動。シートベルトは走り出してから締める": "Setel kursi dan spion, nyalakan mesin. Sabuk pengaman dipakai setelah mobil berjalan", "受験者Dで発生": "Terjadi pada peserta D", "ベルトは特別減点ではないので1回で即10点。発進前に必ず着用。": "Sabuk pengaman bukan pengurangan khusus, langsung −10 sekali salah. Wajib dipakai sebelum jalan.", "ベルト未着用": "Tidak pakai sabuk", "シートはそのまま。ハンドルは片手で軽く持つ": "Kursi dibiarkan saja. Setir dipegang ringan dengan satu tangan", "シート調節不足や片手ハンドルは運転姿勢不良です。": "Kursi tidak disetel atau setir satu tangan = posisi mengemudi salah.", "片手ハンドル": "Setir satu tangan", "準備ができたら発進してください。外周を進みます。": "Kalau sudah siap, silakan mulai jalan. Kita lewat jalur luar.", "発進します。どう確認する？": "Mau mulai jalan. Bagaimana memeriksanya?", "右ウインカー → ミラー → 右後方を首を振って目視 → 発進": "Sein kanan → spion → menoleh melihat belakang kanan → jalan", "合図が先、発進直前に右後方の直接目視。理想は「左後方目視→左ミラー→ルームミラー→右ミラー→右後方目視」の5点確認。": "Isyarat dulu, lalu tepat sebelum jalan lihat langsung belakang kanan. Idealnya 5 titik: belakang kiri → spion kiri → spion tengah → spion kanan → belakang kanan.", "左後方": "belakang kiri", "左ミラー": "Spion kiri", "ルームミラー": "Spion tengah", "右ミラー": "Spion kanan", "右後方": "belakang kanan", "右ウインカー → ミラーを全部見て発進": "Sein kanan → lihat semua spion lalu jalan", "ミラーだけでは死角が見えない。首を振る右後方の目視がないと安全不確認10点。": "Spion tidak bisa melihat titik buta. Tanpa menoleh ke belakang kanan = tidak memeriksa keselamatan −10.", "右後方を目視してすぐ発進（ウインカーは出さない）": "Menoleh ke belakang kanan lalu langsung jalan (tanpa sein)", "路端からの発進は合図が必要。発進合図不履行（特別減点）。": "Mulai jalan dari tepi jalan wajib memberi isyarat. Tidak memberi isyarat saat mulai jalan (pengurangan khusus).", "外周の道路に入りました。右ウインカーはどうする？": "Sudah masuk jalan utama. Sein kanan bagaimana?", "進路に入ったらすぐに戻す": "Langsung dimatikan setelah masuk jalur", "合図は「出す・続ける・戻す」までがセット。": "Isyarat itu satu paket: nyalakan – biarkan menyala – matikan.", "次の交差点まで出したままにする": "Dibiarkan menyala sampai persimpangan berikutnya", "戻し忘れは発進合図不履行（特別減点）。": "Lupa mematikan = tidak memberi isyarat saat mulai jalan (pengurangan khusus).", "ウインカー戻し忘れ": "Lupa mematikan sein", "自動で消えるので気にしない": "Tidak perlu dipikirkan karena mati sendiri", "ハンドルの戻しが小さいと消えない。自分で確認しないと戻し忘れになります。": "Kalau setir dikembalikan sedikit, sein tidak mati. Kalau tidak dicek sendiri, jadi lupa mematikan.", "消えていない！": "Sein belum mati!", "この先の直線は、50キロまで出してください。": "Di jalan lurus ini, silakan sampai 50 km/jam.", "どう走る？": "Bagaimana Anda mengemudi?", "ためらわず50km/hまで加速して維持する": "Tanpa ragu menambah kecepatan sampai 50 km/jam dan menjaganya", "「流れに乗れる」ことを見せる区間。指示速度より5km/h以上遅いと減点。": "Bagian untuk menunjukkan Anda bisa \"mengikuti arus\". 5 km/jam lebih lambat dari instruksi = dikurangi.", "安全のため40km/hくらいで走る": "Demi aman, jalan sekitar 40 km/jam", "受験者A・E（複数名）で発生": "Terjadi pada peserta A dan E (beberapa orang)", "慎重すぎても減点。40km/h台は課題速度（指定区間）10点。": "Terlalu hati-hati juga dikurangi. 40-an km/jam = kecepatan tugas −10.", "少し余裕を持って55km/hまで出す": "Biar ada sisa, sampai 55 km/jam", "指示速度を超えると速度超過20点。メーターで50を確認。": "Melebihi kecepatan instruksi = melebihi batas kecepatan −20. Cek speedometer di angka 50.", "次の信号を右折してください。": "Di lampu lalu lintas berikutnya, belok kanan.", "右折の準備は？": "Persiapan belok kanan?", "早めに右合図 → 右後方を目視 → 中央寄りへ寄せ、30m手前までに寄せ終える": "Sein kanan lebih awal → menoleh ke belakang kanan → merapat ke tengah, selesai merapat 30 m sebelumnya", "右左折の合図は交差点の30m手前。寄せもそこまでに完了させます。": "Isyarat belok diberikan 30 m sebelum persimpangan. Merapat juga selesai sampai titik itu.", "交差点の直前で合図を出して曲がる": "Memberi isyarat tepat sebelum persimpangan lalu belok", "合図の時機が遅い＝右左折合図不履行（特別減点）。": "Isyarat terlambat = tidak memberi isyarat belok (pengurangan khusus).", "合図が遅い": "Isyarat terlambat", "曲がる直前に、いったん左にふくらんでから右に曲がる": "Tepat sebelum belok, membuka ke kiri dulu lalu belok kanan", "直前の逆振りは進路変更違反（交差点）。母国のクセが出やすいポイント。": "Membuka ke arah berlawanan = pindah jalur salah (persimpangan). Kebiasaan dari negara asal mudah muncul di sini.", "左にふくらんだ": "Membuka ke kiri", "交差点の中で右折待ち。対向から直進車が来た。": "Menunggu belok kanan di dalam persimpangan. Ada mobil lurus dari arah berlawanan.", "直進車が通り過ぎるまで待ってから右折する": "Menunggu sampai mobil yang lurus lewat, baru belok kanan", "右折時は直進車が優先。": "Saat belok kanan, mobil yang lurus lebih diutamakan.", "まだ遠いので、先に曲がってしまう": "Masih jauh, jadi belok duluan", "直進車にブレーキを踏ませた＝優先判断不良10点。妨害になれば中止。": "Membuat mobil yang lurus mengerem = salah menilai prioritas −10. Kalau menghalangi = dihentikan.", "対向車が急ブレーキ！": "Mobil lawan mengerem mendadak!", "右折します。どう曲がる？": "Belok kanan. Bagaimana caranya?", "交差点の中心のすぐ内側を通り、曲がった先の左側の車線に入る": "Lewat tepat di sisi dalam titik tengah persimpangan, lalu masuk ke jalur KIRI setelah belok", "日本は左側通行。曲がった先でも必ず左側の車線へ。": "Jepang berjalan di kiri. Setelah belok pun wajib masuk jalur kiri.", "交差点の中心より先まで進み、大きく回って曲がる": "Maju melewati titik tengah, lalu belok dengan lebar", "中心の外側を通る大回りは右左折方法違反5点。": "Belok lebar di luar titik tengah = cara belok salah −5.", "大回り": "Belok terlalu lebar", "曲がった先の、近い方（手前側）の車線に入る": "Setelah belok, masuk ke jalur yang lebih dekat (sisi depan)", "★受験者A・Bが中止": "★Peserta A dan B dihentikan", "手前側は対向車線＝逆走（右側通行）で即中止。自社で最も多い中止原因です。": "Jalur yang dekat adalah jalur arah berlawanan = melawan arus (sisi kanan), langsung dihentikan. Penyebab penghentian paling banyak di perusahaan kami.", "対向車線を逆走！": "Melawan arus di jalur berlawanan!", "正しい通り方だが、速度を落とさずに曲がる": "Cara lewatnya benar, tapi belok tanpa mengurangi kecepatan", "右左折時は徐行が義務。速いだけで徐行違反20点。": "Saat belok wajib jalan sangat pelan. Hanya karena cepat = tidak jalan pelan −20.", "30km/hで右折": "Belok kanan 30 km/jam", "坂の途中、停止位置で止まってください。": "Di tengah tanjakan, berhenti di posisi berhenti.", "では、発進してください。": "Silakan mulai jalan.", "坂道発進。どうする？（MT車）": "Start di tanjakan. Apa yang dilakukan? (mobil manual)", "ハンドブレーキをかけたまま、半クラッチ＋アクセルで踏ん張る感覚を確かめてから解除する": "Rem tangan tetap ditarik, setengah kopling + gas sampai terasa mobil menahan, baru lepas rem tangan", "後退を0.3m未満に抑えれば減点ゼロ。ハンドブレーキ併用が確実。": "Kalau mundur kurang dari 0,3 m, tidak ada pengurangan. Pakai rem tangan paling aman.", "半クラッチ": "Setengah kopling", "ハンドブレーキを戻し、フットブレーキから急いでアクセルに踏みかえる": "Lepas rem tangan, lalu cepat-cepat pindah dari rem kaki ke gas", "最多の不合格要因（受験者C・D・F・H）": "Penyebab gagal terbanyak (peserta C, D, F, H)", "踏みかえの間に下がる。0.5m以上で20点、1m以上で中止。": "Saat pindah kaki, mobil mundur. 0,5 m ke atas −20, 1 m ke atas dihentikan.", "後ろに約0.7m下がった": "Mundur sekitar 0,7 m", "下がらないようにアクセルを強く踏んで一気に発進": "Supaya tidak mundur, injak gas dalam-dalam dan langsung jalan", "急発進はアクセルむら5点。": "Start mendadak = gas tidak stabil −5.", "急発進": "Start mendadak", "坂の頂上にさしかかった。先が見えない。": "Mendekati puncak tanjakan. Depannya tidak terlihat.", "すぐ止まれる速度（徐行）で越える": "Melewati dengan kecepatan yang bisa langsung berhenti (jalan pelan)", "坂の頂上付近は徐行場所。": "Sekitar puncak tanjakan adalah tempat wajib jalan pelan.", "上った勢いのまま越える": "Melewati dengan sisa tenaga dari tanjakan", "頂上付近で徐行しないと徐行違反20点。": "Tidak jalan pelan di sekitar puncak = −20.", "25km/hで通過": "Lewat 25 km/jam", "下り坂です。": "Ini turunan.", "低いギアのままエンジンブレーキを使い、ブレーキで速度を調整する": "Tetap di gigi rendah, pakai engine brake, atur kecepatan dengan rem", "下り坂はエンジンブレーキ＋フットブレーキ。": "Di turunan: engine brake + rem kaki.", "エンジンブレーキ": "Engine brake", "クラッチを切って惰性で下る": "Injak kopling dan meluncur turun", "下り坂の惰性走行は1回目から惰力走行5点。": "Meluncur di turunan = −5 dari kali pertama.", "クラッチを切って惰性": "Injak kopling, meluncur", "この先、踏切です。": "Di depan ada perlintasan kereta api.", "踏切の手前。どこで止まる？": "Sebelum perlintasan. Di mana berhenti?", "停止線の直前（線の手前0〜2m）で完全に止まる": "Berhenti total tepat sebelum garis berhenti (0–2 m sebelum garis)", "許される停止位置は「直前〜概ね2m手前」だけ。": "Posisi berhenti yang boleh hanya \"tepat sebelum garis sampai ±2 m sebelumnya\".", "停止線を少し越えたところで止まる": "Berhenti sedikit melewati garis berhenti", "受験者Aで発生": "Terjadi pada peserta A", "線を越えての停止は踏切不停止等＝中止。": "Berhenti melewati garis = tidak berhenti di perlintasan = dihentikan.", "停止線オーバー": "Melewati garis berhenti", "停止線の3mほど手前で止まり、そのまま踏切に入る": "Berhenti sekitar 3 m sebelum garis, lalu langsung masuk perlintasan", "2m以上手前で止まり、止まり直さずに進むと踏切不停止等＝中止。": "Berhenti 2 m lebih sebelum garis lalu jalan tanpa berhenti lagi = dihentikan.", "3m手前で停止": "Berhenti 3 m sebelumnya", "止まり直さず進入": "Masuk tanpa berhenti lagi", "止まりました。次は？": "Sudah berhenti. Selanjutnya?", "窓を開けて、左右を首を振って目視し、耳でも確認する": "Buka jendela, menoleh ke kiri dan kanan, juga dengarkan suara", "窓開け＋左右の直接目視が採点ポイント。": "Buka jendela + lihat langsung kiri-kanan adalah poin penilaian.", "窓を開ける": "Buka jendela", "左": "kiri", "右": "kanan", "音も確認": "Dengarkan suara juga", "窓は閉めたまま左右を見る": "Jendela tetap tertutup, melihat kiri-kanan", "音の確認がないと安全不確認10点。": "Tidak memeriksa suara = tidak memeriksa keselamatan −10.", "窓が閉まったまま": "Jendela masih tertutup", "踏切を渡ります。ギアは？": "Menyeberangi perlintasan. Giginya?", "1速のまま、変速せずに渡りきる": "Tetap gigi 1, menyeberang tanpa pindah gigi", "踏切内の変速は禁止。なお踏切内のエンストは中止です。": "Pindah gigi di perlintasan dilarang. Mesin mati di perlintasan = dihentikan.", "速く渡るために途中で2速に上げる": "Supaya cepat, naik ke gigi 2 di tengah", "踏切内変速5点。エンストの危険も上がります。": "Pindah gigi di perlintasan −5. Risiko mesin mati juga naik.", "踏切内で変速": "Pindah gigi di perlintasan", "突き当たりを右折してください。": "Di ujung jalan, belok kanan.", "次を左折して、S字に入ってください。": "Di depan belok kiri, masuk ke jalur S.", "S字の入口の手前でどうする？": "Sebelum pintu masuk jalur S, apa yang dilakukan?", "左合図を出し、入口の30m手前までに左端へ寄せ（1m未満）、そのまま左折して入る": "Sein kiri, merapat ke tepi kiri (kurang dari 1 m) sampai 30 m sebelum pintu, lalu belok kiri masuk", "狭路コースへの「構え」も採点されています。": "\"Persiapan\" masuk jalur sempit juga dinilai.", "左合図を出し、入口の直前で右にふくらんでから左に入る": "Sein kiri, tepat sebelum pintu membuka ke kanan dulu lalu masuk ke kiri", "受験者Cの「左寄せ過大」と同じクセ": "Kebiasaan yang sama dengan \"terlalu lebar ke kiri\" peserta C", "入口直前の右振りは進路変更違反（狭路）5点。": "Membuka ke kanan tepat sebelum pintu = pindah jalur salah (jalur sempit) −5.", "右にふくらんだ": "Membuka ke kanan", "S字の中を走ります。内輪差が心配。": "Berjalan di jalur S. Khawatir dengan selisih lintasan roda dalam.", "速度を十分に落とし、前輪を外側寄りに通して後輪のスペースを確保する": "Kecepatan dikurangi banyak, roda depan lewat agak ke luar supaya roda belakang punya ruang", "ゆっくり・外側寄りで内輪差を管理。": "Pelan dan agak ke luar untuk mengatur selisih roda dalam.", "内側ぎりぎりを通る": "Lewat mepet di sisi dalam", "後輪が縁石に触れると脱輪（小）5点。": "Roda belakang menyentuh kanstin = roda keluar (kecil) −5.", "後輪が縁石に当たった気がしたが、止まらずに進む": "Terasa roda belakang menabrak kanstin, tapi jalan terus tanpa berhenti", "★受験者A・D・Hで脱輪が発生": "★Roda keluar terjadi pada peserta A, D, H", "乗ったまま1.5m以上進むと脱輪大＝中止。気付いてすぐ止まれば20点で済み、試験は続けられます。": "Jalan terus 1,5 m atau lebih di atas kanstin = roda keluar besar = dihentikan. Kalau sadar dan langsung berhenti, cukup −20 dan ujian lanjut.", "縁石に乗り上げたまま進行！": "Jalan terus di atas kanstin!", "クランクで、このままでは曲がりきれない。": "Di jalur engkol, kalau begini tidak bisa belok.", "一度止まって、1回切り返して曲がる": "Berhenti sekali, koreksi maju-mundur 1 kali, lalu belok", "狭路コース内の切り返しは1回目は減点なし。止まる勇気が大事。": "Di jalur sempit, koreksi pertama tidak dikurangi. Berani berhenti itu penting.", "切り返し1回（減点なし）": "Koreksi 1 kali (tidak dikurangi)", "切り返したくないので、縁石に少し乗りながら進む": "Tidak mau koreksi, jadi jalan sambil sedikit naik kanstin", "乗り上げたまま進むと脱輪大＝中止。": "Jalan terus di atas kanstin = roda keluar besar = dihentikan.", "縁石に乗ったまま進行！": "Jalan terus di atas kanstin!", "何度も切り返して少しずつ曲がる": "Koreksi maju-mundur berkali-kali, belok sedikit demi sedikit", "切り返し4回で通過不能＝中止。": "Koreksi 4 kali = tidak bisa melewati = dihentikan.", "切り返し": "Koreksi ", "回目": " kali", "クランクの出口から左へ出ます。合図は？": "Keluar dari jalur engkol ke kiri. Isyaratnya?", "出口の手前までに左合図を出す": "Nyalakan sein kiri sebelum pintu keluar", "出口手前までに合図すれば減点なし。": "Kalau isyarat sebelum pintu keluar, tidak dikurangi.", "コースを出てから合図を出す": "Nyalakan sein setelah keluar jalur", "この先の「止まれ」で止まってください。": "Berhenti di rambu \"STOP (止まれ)\" di depan.", "一時停止。どう止まる？": "Berhenti sementara. Bagaimana caranya?", "停止線の直前（バンパーが線にかからない位置）で、タイヤが完全に止まるまで止まる": "Tepat sebelum garis berhenti (bemper tidak menyentuh garis), berhenti sampai roda benar-benar diam", "正解は「線の直前0〜2m」で「完全停止」。": "Yang benar: \"0–2 m sebelum garis\" dan \"berhenti total\".", "完全停止": "Berhenti total", "停止線の真上で止まる": "Berhenti tepat di atas garis berhenti", "★受験者Eが中止": "★Peserta E dihentikan", "車体の一部が線を越えての停止は一時不停止＝中止。": "Berhenti dengan sebagian badan mobil melewati garis = tidak berhenti = dihentikan.", "停止線の真上": "Di atas garis berhenti", "しっかり減速し、ほぼ止まったらすぐ発進する": "Mengurangi kecepatan dengan baik, hampir berhenti lalu langsung jalan", "★受験者Cが中止": "★Peserta C dihentikan", "タイヤが完全に止まっていないと一時不停止＝中止。": "Kalau roda belum benar-benar diam = tidak berhenti = dihentikan.", "完全に止まっていない": "Belum berhenti total", "停止線の3m手前で止まり、そのあと線の直前で止まり直す": "Berhenti 3 m sebelum garis, lalu berhenti lagi tepat sebelum garis", "2m以上手前の停止は停止位置不適5点。止まり直さなければ中止。": "Berhenti 2 m lebih sebelum garis = posisi berhenti salah −5. Kalau tidak berhenti lagi = dihentikan.", "3m手前": "3 m sebelumnya", "止まりました。左の道から車が来るかもしれない。": "Sudah berhenti. Mungkin ada mobil dari jalan sebelah kiri.", "左右を首を振って確認し、来た車が通り過ぎるまで待つ": "Menoleh kiri-kanan, tunggu sampai mobil yang datang lewat", "一時停止の後は交差道路の車が優先。": "Setelah berhenti sementara, mobil di jalan yang bersilangan lebih diutamakan.", "右だけ確認して発進する": "Hanya melihat kanan lalu jalan", "左右両方の目視がないと安全不確認10点。": "Tidak melihat langsung kiri dan kanan = tidak memeriksa keselamatan −10.", "車が来ていたが、相手が止まってくれそうなので出る": "Ada mobil datang, tapi sepertinya akan berhenti, jadi jalan duluan", "相手に減速させた＝優先判断不良10点。": "Membuat lawan mengurangi kecepatan = salah menilai prioritas −10.", "相手が急ブレーキ！": "Mobil lawan mengerem mendadak!", "前方の駐車車両をよけて進んでください。": "Hindari mobil parkir di depan dan terus jalan.", "よけようとしたら、対向車が来ている。": "Saat mau menghindar, ada mobil dari arah berlawanan.", "障害物の手前で止まり、対向車が通り過ぎるのを待つ": "Berhenti sebelum penghalang, tunggu mobil lawan lewat", "自分の側に障害物があるときは対向車が優先。": "Kalau penghalang ada di sisi kita, mobil dari arah berlawanan lebih diutamakan.", "対向車にブレーキを踏ませて先に通る": "Membuat mobil lawan mengerem lalu lewat duluan", "優先判断不良10点。ぶつかりそうなら中止。": "Salah menilai prioritas −10. Kalau hampir tabrakan = dihentikan.", "駐車車両をどうよける？": "Bagaimana menghindari mobil parkir?", "右合図 → 右後方を目視 → 1m以上あけて通過 → 左合図で戻り、合図を戻す": "Sein kanan → menoleh ke belakang kanan → lewat dengan jarak 1 m lebih → sein kiri untuk kembali, lalu matikan sein", "人が乗っているかもしれない車は「可動物」として1m以上あけます。": "Mobil yang mungkin ada orangnya dianggap \"benda bergerak\", beri jarak 1 m lebih.", "間隔 約1m": "Jarak ±1 m", "合図なしで、すっと右によける": "Tanpa isyarat, langsung menghindar ke kanan", "進路変更の合図なしは進路変更合図不履行（特別減点）。": "Pindah jalur tanpa isyarat = tidak memberi isyarat pindah jalur (pengurangan khusus).", "合図なし": "Tanpa isyarat", "対向車線に入らないよう、駐車車両のすぐ横（50cm）を通る": "Supaya tidak masuk jalur berlawanan, lewat tepat di samping mobil parkir (50 cm)", "間隔が足りないと側方等間隔不保持20点。重い減点。": "Jarak kurang = jarak samping tidak cukup −20. Pengurangan berat.", "間隔 約0.5m": "Jarak ±0,5 m", "よけたあと、そのまま右側の車線を走り続ける": "Setelah menghindar, terus berjalan di jalur kanan", "対向車線に出たまま走ると右側通行＝中止。": "Terus berjalan di jalur berlawanan = berjalan di sisi kanan = dihentikan.", "対向車線を走行！": "Berjalan di jalur berlawanan!", "この先、横断歩道があります。": "Di depan ada zebra cross.", "横断歩道に近づいた。歩行者は見えない。": "Mendekati zebra cross. Pejalan kaki tidak terlihat.", "直前で止まれる速度まではっきり減速し、左右を首を振って確認して通る": "Kurangi kecepatan dengan jelas sampai bisa berhenti tepat sebelumnya, menoleh kiri-kanan lalu lewat", "2025年10月に追加された課題。減速をはっきり見せるのが有効。": "Tugas yang ditambahkan Oktober 2025. Efektif jika pengurangan kecepatan terlihat jelas.", "誰もいないので、そのままの速度で通る": "Tidak ada orang, jadi lewat dengan kecepatan yang sama", "止まれる速度に落とさないと安全進行違反10点。": "Tidak mengurangi sampai kecepatan bisa berhenti = tidak berjalan dengan aman −10.", "減速なし 28km/h": "Tanpa mengurangi 28 km/jam", "減速はしたが、前だけ見て通る": "Sudah mengurangi kecepatan, tapi hanya melihat ke depan", "左右の確認動作がないと安全不確認10点。": "Tidak ada gerakan memeriksa kiri-kanan = tidak memeriksa keselamatan −10.", "左右を見ていない": "Tidak melihat kiri-kanan", "この先は見通しの悪い交差点です。": "Di depan ada persimpangan dengan pandangan terhalang.", "左右が見えない交差点に入ります。": "Masuk persimpangan yang kiri-kanannya tidak terlihat.", "すぐ止まれる速度（徐行）で進み、首を振って左右を確認する": "Jalan dengan kecepatan yang bisa langsung berhenti (jalan pelan), menoleh kiri-kanan", "見通しの悪い交差点は徐行場所。": "Persimpangan terhalang adalah tempat wajib jalan pelan.", "20km/hくらいまで落として進む": "Kurangi sampai sekitar 20 km/jam lalu jalan", "すぐ止まれる速度でなければ徐行違反20点。": "Kalau bukan kecepatan yang bisa langsung berhenti = tidak jalan pelan −20.", "20km/hで進入": "Masuk 20 km/jam", "カーブミラーだけ見て進む": "Hanya melihat cermin tikungan lalu jalan", "ミラーだけでは確認とみなされず、安全不確認10点。": "Hanya cermin tidak dianggap memeriksa = tidak memeriksa keselamatan −10.", "カーブミラーだけ": "Hanya cermin tikungan", "突き当たりを右折して、発着点に止めてください。": "Di ujung belok kanan, lalu berhenti di titik finish.", "発着点にどう止める？": "Bagaimana berhenti di titik finish?", "左合図を出し、左端から30cm以内にまっすぐ寄せ、ポールの位置に止める": "Sein kiri, merapat lurus sampai kurang dari 30 cm dari tepi kiri, berhenti di posisi tiang", "寄せ0.3m以内・平行・ポール±0.3mが目標。": "Target: merapat ≤0,3 m, sejajar, tiang ±0,3 m.", "寄せ約0.2m・ポール位置": "Merapat ±0,2 m, posisi tiang", "左合図を出し、左端から50cmくらい離して止める": "Sein kiri, berhenti dengan jarak sekitar 50 cm dari tepi kiri", "0.3m以上離れると駐停車方法違反5点。": "Jarak 0,3 m lebih = cara berhenti/parkir salah −5.", "左端から約0.5m": "±0,5 m dari tepi kiri", "左合図を出し、ポールを1mほど過ぎて止める": "Sein kiri, berhenti sekitar 1 m melewati tiang", "ポールから0.3m以上ずれると停止位置不適5点。": "Bergeser 0,3 m lebih dari tiang = posisi berhenti salah −5.", "ポールを約1m通過": "Lewat tiang ±1 m", "お疲れさまでした。降車してください。": "Terima kasih. Silakan turun dari mobil.", "降りるまでの手順は？": "Bagaimana urutan sampai turun?", "ハンドブレーキ → ギアをローかバック → エンジン停止 → ベルトを外す → 後方を目視してドアを少し開け、確認して降りる": "Rem tangan → gigi 1 atau mundur → matikan mesin → lepas sabuk → menoleh ke belakang, buka pintu sedikit, periksa lalu turun", "最後まで採点されています。「終わった」と思った瞬間が一番危ない。": "Penilaian sampai akhir. Saat merasa \"sudah selesai\" adalah saat paling berbahaya.", "エンジン停止": "Matikan mesin", "ドアを少し開けて確認": "Buka pintu sedikit dan periksa", "エンジンを切ったら、すぐドアを開けて降りる": "Setelah mesin mati, langsung buka pintu dan turun", "降車時の確認漏れは起きやすい": "Lupa memeriksa saat turun sering terjadi", "降車時の後方目視なしは安全不確認10点。": "Tidak menoleh ke belakang saat turun = tidak memeriksa keselamatan −10.", "すぐドアを開けた": "Langsung buka pintu", "ギアはそのまま（2速）でエンジンを切り、後方を目視して降りる": "Gigi dibiarkan (gigi 2), matikan mesin, menoleh ke belakang lalu turun", "ハンドブレーキ・ギア・エンジン停止の駐車措置が不十分＝駐車措置違反5点。": "Tindakan parkir (rem tangan, gigi, mesin) kurang = tindakan parkir salah −5.", "ギアが入ったまま": "Gigi masih masuk", "試験を終了します。": "Ujian selesai.", "（練習モードのため最後まで走行）": "(Mode latihan, jadi tetap jalan sampai akhir)", "このまま本番でも落ち着いて。": "Tetap tenang seperti ini saat ujian sungguhan.", "減点の積み上げで70点を下回りました。": "Pengurangan menumpuk sampai di bawah 70 poin.", "中止": "Dihentikan", "保留": "Ditunda", "本番モード": "Mode ujian", "練習モード": "Mode latihan", "点": "poin", "クランクの出口です。どう出る？": "Pintu keluar jalur engkol. Bagaimana keluarnya?", "出口の手前で左合図 → 停止線で一時停止 → 左右を首を振って確認 → 左折": "Sein kiri sebelum pintu keluar → berhenti sementara di garis berhenti → menoleh kiri-kanan → belok kiri", "狭路コースの出口は停止線で一時停止。左右の安全を確かめてから、ゆっくり左折します。": "Di pintu keluar jalur sempit wajib berhenti sementara di garis berhenti. Pastikan kiri-kanan aman, lalu belok kiri pelan-pelan.", "一時停止": "Berhenti sementara", "左合図を出し、止まらずに左右を見ながらゆっくり左折する": "Sein kiri, lalu belok kiri pelan sambil melihat kiri-kanan tanpa berhenti", "出口の停止線で止まらないと指定場所不停止＝中止。徐行では足りません。": "Tidak berhenti di garis berhenti pintu keluar = tidak berhenti di tempat wajib = dihentikan. Jalan pelan saja tidak cukup.", "停止線で止まっていない": "Tidak berhenti di garis berhenti", "停止線で一時停止して左右を確認し、道路に出てから左合図を出す": "Berhenti di garis berhenti dan periksa kiri-kanan, lalu menyalakan sein kiri setelah masuk jalan", "合図の時機が遅い＝右左折合図不履行（特別減点）。合図は出口の手前で。": "Isyarat terlambat = tidak memberi isyarat belok (pengurangan khusus). Sein dinyalakan sebelum pintu keluar.", "コースを出たら左折してください。": "Setelah keluar dari jalur, belok kiri.", "ブレーキを踏んでエンジン始動": "Injak rem lalu nyalakan mesin", "姿勢とミラーを直して再開": "Perbaiki posisi duduk dan spion, lalu lanjut", "シートが合わず前が見えにくい": "Kursi tidak pas, depan sulit terlihat", "運転席に乗る": "Masuk ke kursi pengemudi", "ドアを閉める": "Tutup pintu", "では、試験を始めます。車に乗ってください。": "Baik, ujian dimulai. Silakan naik ke mobil.", "準備ができたら、乗車してください。": "Kalau sudah siap, silakan naik ke mobil.", "次の信号交差点を右です。": "Di persimpangan lampu lalu lintas berikutnya, ke kanan.", "信号のある交差点を、右に曲がってください。": "Di persimpangan berlampu lalu lintas, silakan belok kanan.", "坂の途中の停止位置で、いったん止まってください。": "Berhenti sebentar di posisi berhenti di tengah tanjakan.", "この坂の途中で停止してください。": "Silakan berhenti di tengah tanjakan ini.", "はい、発進してください。": "Baik, silakan mulai jalan.", "では、坂道発進をしてください。": "Silakan lakukan start di tanjakan.", "踏切がありますので、気をつけてください。": "Ada perlintasan kereta api, hati-hati.", "この先の踏切を渡ります。": "Kita akan menyeberangi perlintasan kereta di depan.", "左折して、S字コースに入ってください。": "Belok kiri dan masuk ke jalur S.", "次を左、S字です。": "Berikutnya ke kiri, jalur S.", "クランクを出たら左です。": "Setelah keluar dari jalur engkol, ke kiri.", "出口を左に出てください。": "Keluar dari pintu keluar ke arah kiri.", "「止まれ」の標識があります。": "Ada rambu \"STOP (止まれ)\".", "この先、一時停止があります。": "Di depan ada tempat wajib berhenti.", "前に止まっている車をよけて進んでください。": "Hindari mobil yang berhenti di depan dan terus jalan.", "障害物をよけて進んでください。": "Hindari penghalang dan terus jalan.", "見通しの悪い交差点を直進します。": "Kita lurus melewati persimpangan dengan pandangan terhalang.", "左右が見えにくい交差点があります。": "Ada persimpangan yang kiri-kanannya sulit terlihat.", "右に曲がって、発着点に停車してください。": "Belok kanan, lalu berhenti di titik finish.", "突き当たりを右、発着点で止めてください。": "Di ujung ke kanan, berhenti di titik finish.", "はい、お疲れさまでした。車から降りてください。": "Baik, terima kasih. Silakan turun dari mobil.", "終わりです。降りてください。": "Sudah selesai. Silakan turun.", "突き当たりを右です。": "Di ujung ke kanan.", "次の角を右に曲がってください。": "Di tikungan berikutnya, silakan belok kanan.", "信号が赤に変わった。": "Lampu berubah menjadi merah.", "停止線の手前で止まり、青になるのを待つ": "Berhenti sebelum garis berhenti dan tunggu sampai hijau", "赤信号では停止線の手前で止まる。右折の合図は出したまま待ちます。": "Saat lampu merah, berhenti sebelum garis berhenti. Tunggu dengan sein kanan tetap menyala.", "青信号": "Lampu hijau", "赤信号で停止線を越えると信号無視＝中止。": "Melewati garis berhenti saat merah = menerobos lampu merah = dihentikan.", "停止線を越えた": "Melewati garis berhenti", "止まりきれないと思い、そのまま交差点に入る": "Merasa tidak bisa berhenti, langsung masuk persimpangan", "赤信号で交差点に入るのは信号無視＝中止。": "Masuk persimpangan saat merah = menerobos lampu merah = dihentikan.", "赤信号で進入": "Masuk saat lampu merah", "信号無視": "Menerobos lampu merah", "赤信号で停止線を越える、または交差点に入る": "Melewati garis berhenti atau masuk persimpangan saat lampu merah", "歩行者保護不停止等": "Tidak berhenti untuk pejalan kaki", "横断歩道を渡ろうとしている歩行者がいるのに、手前で一時停止しない": "Tidak berhenti sebelum zebra cross padahal ada pejalan kaki yang akan menyeberang", "車は来ていない": "Tidak ada mobil datang", "車の音が聞こえないので、左右を見ずに発進する": "Tidak terdengar suara mobil, jadi jalan tanpa melihat kiri-kanan", "音だけで判断せず、首を振って左右を目視。確認しないと安全不確認10点。": "Jangan menilai hanya dari suara, menoleh dan lihat kiri-kanan. Kalau tidak = tidak memeriksa keselamatan −10.", "左右を見ずに発進": "Jalan tanpa melihat kiri-kanan", "横断歩道を、歩行者が渡ろうとしている。": "Ada pejalan kaki yang akan menyeberang di zebra cross.", "横断歩道の手前で一時停止し、歩行者が渡り終えるのを待つ": "Berhenti sebelum zebra cross dan tunggu sampai pejalan kaki selesai menyeberang", "渡ろうとしている歩行者がいたら、横断歩道の手前で必ず止まります。": "Kalau ada pejalan kaki yang akan menyeberang, wajib berhenti sebelum zebra cross.", "歩行者が渡り始める前に、先に通過する": "Lewat duluan sebelum pejalan kaki mulai menyeberang", "渡ろうとしている歩行者がいるのに止まらないと、歩行者保護違反＝中止。": "Tidak berhenti padahal ada pejalan kaki yang akan menyeberang = pelanggaran perlindungan pejalan kaki = dihentikan.", "歩行者の前を通過": "Lewat di depan pejalan kaki", "徐行すれば良いので、ゆっくり歩行者の前を通る": "Cukup jalan pelan, jadi lewat pelan-pelan di depan pejalan kaki", "徐行では足りません。歩行者がいたら一時停止。止まらなければ中止。": "Jalan pelan saja tidak cukup. Kalau ada pejalan kaki, wajib berhenti. Kalau tidak berhenti = dihentikan.", "止まらずに通過": "Lewat tanpa berhenti", "横断歩道に気をつけてください。": "Hati-hati dengan zebra cross.", "この先の横断歩道を通ります。": "Kita akan melewati zebra cross di depan.", "この先の直線は、40キロまで出してください。": "Di jalan lurus ini, silakan sampai 40 km/jam.", "直線では40キロまで加速してください。": "Di jalan lurus, tambah kecepatan sampai 40 km/jam.", "次の直線、40キロでお願いします。": "Jalan lurus berikutnya, 40 km/jam.", "ためらわず40km/hまで加速して維持する": "Tanpa ragu menambah kecepatan sampai 40 km/jam dan menjaganya", "安全のため30km/hくらいで走る": "Demi aman, jalan sekitar 30 km/jam", "慎重すぎても減点。30km/h台は課題速度（指定区間）10点。": "Terlalu hati-hati juga dikurangi. 30-an km/jam = kecepatan tugas −10.", "少し余裕を持って45km/hまで出す": "Biar ada sisa, sampai 45 km/jam", "指示速度を超えると速度超過20点。メーターで40を確認。": "Melebihi kecepatan instruksi = melebihi batas kecepatan −20. Cek speedometer di angka 40.", "直線では50キロまで加速してください。": "Di jalan lurus, tambah kecepatan sampai 50 km/jam.", "次の直線、50キロでお願いします。": "Jalan lurus berikutnya, 50 km/jam.", "時間切れ": "Waktu habis", "解説は結果画面で確認できます。": "Penjelasan bisa dilihat di layar hasil.", "時間切れ（5秒以内に操作できなかった）": "Waktu habis (tidak memilih dalam 5 detik)", "坂道発進。どうする？（AT車）": "Start di tanjakan. Apa yang dilakukan? (matik)", "ブレーキを踏んだままアクセルを少し踏み、車が前に出ようとする力を感じてからブレーキを離す（パーキングブレーキ併用も可）": "Sambil menginjak rem, injak gas sedikit, setelah terasa mobil mau maju baru lepas rem (boleh juga pakai rem parkir)", "荷台付きのトラックは重く、クリープだけでは支えきれずに下がることがある。後退を0.3m未満に抑えれば減点なし。": "Truk dengan bak berat, hanya dengan creep bisa mundur. Kalau mundur kurang dari 0,3 m tidak ada pengurangan.", "アクセルを少し踏む": "Injak gas sedikit", "ブレーキを離してから、クリープで進むのを待ってアクセルを踏む": "Lepas rem dulu, tunggu mobil maju dengan creep, baru injak gas", "重いトラックはクリープだけでは坂で止まりきれず下がる。0.5m以上で20点、1m以上で中止。": "Truk berat tidak tertahan hanya dengan creep di tanjakan dan mundur. 0,5 m ke atas −20, 1 m ke atas dihentikan.", "急発進はアクセルむら5点。荷物があれば荷崩れの原因にも。": "Start mendadak = gas tidak stabil −5. Kalau ada muatan, bisa jatuh/bergeser.", "排気ブレーキを使い、フットブレーキで速度を調整する（必要ならシフトを2やLに）": "Pakai rem knalpot (exhaust brake) dan atur kecepatan dengan rem kaki (jika perlu pindah ke 2 atau L)", "トラックの下り坂は排気ブレーキ＋フットブレーキ。フットブレーキだけに頼らない。": "Di turunan, truk pakai rem knalpot + rem kaki. Jangan hanya mengandalkan rem kaki.", "排気ブレーキ": "Rem knalpot", "シフトをNにして惰性で下る": "Pindah ke N dan meluncur turun", "下り坂の惰性走行は1回目から惰力走行5点。ATでもNで下るのは危険。": "Meluncur di turunan = −5 dari kali pertama. Matik pun berbahaya kalau turun di N.", "Nで惰性走行": "Meluncur di N", "踏切を渡ります。どう渡る？": "Menyeberangi perlintasan. Bagaimana caranya?", "踏切の先に荷台まで入る余地があるのを確かめ、Dのまま一定の速度で渡りきる": "Pastikan ada ruang di seberang sampai bak truk masuk, lalu menyeberang di D dengan kecepatan tetap", "踏切の中では止まらない。トラックは車長が長いので、渡った先に車体全部が入る余地を先に確認します。": "Jangan berhenti di dalam perlintasan. Truk panjang, jadi pastikan dulu ada ruang untuk seluruh badan truk di seberang.", "線路の上で、もう一度左右を確認するため止まる": "Berhenti di atas rel untuk melihat kiri-kanan sekali lagi", "踏切の中で止まるのは危険＝安全進行違反10点。確認は手前の停止線で済ませます。": "Berhenti di dalam perlintasan berbahaya = tidak berjalan dengan aman −10. Pemeriksaan dilakukan di garis berhenti sebelumnya.", "踏切の中で停止": "Berhenti di dalam perlintasan", "パーキングブレーキ → シフトをP → エンジン停止 → ベルトを外す → 後方を目視してドアを少し開け、確認して降りる": "Rem parkir → gigi P → matikan mesin → lepas sabuk → menoleh ke belakang, buka pintu sedikit, periksa lalu turun", "最後まで採点されています。トラックは運転席が高いので、降りるときは足元にも注意。": "Penilaian sampai akhir. Kursi truk tinggi, hati-hati juga dengan pijakan kaki saat turun.", "シフトはDのままエンジンを切り、後方を目視して降りる": "Gigi tetap D, matikan mesin, menoleh ke belakang lalu turun", "パーキングブレーキ・シフトP・エンジン停止の駐車措置が不十分＝駐車措置違反5点。": "Tindakan parkir (rem parkir, gigi P, matikan mesin) kurang = tindakan parkir salah −5.", "シフトがDのまま": "Gigi masih D", "ブレーキを踏んだままシフトをDへ": "Sambil injak rem, pindah gigi ke D", "荷台が長くて怖いので30km/hくらいで走る": "Karena bak panjang dan takut, jalan sekitar 30 km/jam", "トラックは内輪差が大きい。ゆっくり・外側寄りで、左ミラーで後輪の位置を確かめながら通る。": "Selisih lintasan roda dalam truk besar. Pelan, agak ke luar, dan cek posisi roda belakang dengan spion kiri."};
+const I={
+ shingo:{n:'信号無視',p:'stop',r:'赤信号で停止線を越える、または交差点に入る'},
+ hokousha:{n:'歩行者保護不停止等',p:'stop',r:'横断歩道を渡ろうとしている歩行者がいるのに、手前で一時停止しない'},
+ belt:{n:'安全措置不適（シートベルト）',p:10,r:'シートベルト未着用。特別減点ではないので1回で即10点'},
+ shisei:{n:'運転姿勢不良',p:5,r:'シート調節不適・片手ハンドル等'},
+ amura:{n:'アクセルむら',p:5,r:'急発進（概ね0.4G超）・空ぶかし'},
+ gyakuM:{n:'逆行（中）',p:20,r:'0.5m以上1m未満の後退。1m以上（または危険）なら逆行大＝中止'},
+ kadai:{n:'課題速度（指定区間）',p:10,r:'速度指定区間を指示速度より概ね5km/h以上遅く走行（場内は1回10点）'},
+ choka:{n:'速度超過',p:20,r:'指定最高速度・指示速度を超えた'},
+ aiH:{n:'発進合図不履行',p:5,sp:1,r:'合図しない・継続しない・戻さない。特別減点'},
+ aiS:{n:'進路変更合図不履行',p:5,sp:1,r:'合図しない・時機が悪い・戻さない。特別減点'},
+ aiU:{n:'右左折合図不履行',p:5,sp:1,r:'合図しない・時機が悪い・戻さない。特別減点'},
+ fukaku:{n:'安全不確認',p:10,r:'首を振る直接目視がない。ミラーだけでは確認とみなされない。場面ごとに10点'},
+ daryoku:{n:'惰力走行',p:5,sp:1,r:'クラッチを切っての惰性走行（下り坂は1回目から減点）。特別減点'},
+ tsuka:{n:'通過不能',p:'stop',r:'狭路コースで切り返し4回、または通過できない'},
+ datsuS:{n:'脱輪（小）',p:5,r:'縁石に車輪が接触。接触した車輪の数ごとに5点'},
+ datsuL:{n:'脱輪（大）',p:'stop',r:'乗り上げ・落輪後1.5m以上走行。「縁石に触れたまま進む」がこれ'},
+ teishiF:{n:'停止位置不適',p:5,r:'停止線の概ね2m以上手前で停止／発着点ポールから0.3m以上ずれ'},
+ sokuho:{n:'側方等間隔不保持',p:20,r:'可動物と概ね1m、不動物と0.5mの間隔を保たない'},
+ migi:{n:'右側通行',p:'stop',r:'道路の中央から右を通行した、または通行しようとした'},
+ kyoro:{n:'進路変更違反（狭路）',p:5,r:'狭路入口30m手前までに左寄せしない・入口直前の右振り'},
+ kousaH:{n:'進路変更違反（交差点）',p:5,r:'右左折前に寄せない・寄せ完了が30m未満・直前の逆振り'},
+ houhou:{n:'右左折方法違反',p:5,r:'右折で交差点中心の外側を通る（大回り）'},
+ anzenS:{n:'安全進行違反',p:10,r:'状況に応じた安全な速度・方法で進行しない'},
+ jokou:{n:'徐行違反',p:20,r:'右左折時・見通しの悪い交差点・坂の頂上などで徐行しない。20点と重い'},
+ yusen:{n:'優先判断不良',p:10,r:'優先車に減速などをさせた（妨害までいかない場合）'},
+ ittei:{n:'指定場所不停止（一時不停止）',p:'stop',r:'停止線の直前で止まらない。車体の一部が停止線を越えて止まった場合も中止'},
+ fumikiri:{n:'踏切不停止等',p:'stop',r:'停止線の直前〜概ね2m手前の範囲で止まらない。線を越えて止まっても中止'},
+ fhensoku:{n:'踏切内変速',p:5,r:'車体の半分以上が踏切を出る前の変速（MT車）'},
+ teisha:{n:'駐停車方法違反',p:5,r:'発着点で左端から0.3m以上離れる・車体が平行でない'},
+ chusha:{n:'駐車措置違反',p:5,r:'降車時にハンドブレーキ・エンジン停止・ギアのいずれかが不適切'},
+};
+const S=[['乗車〜発進準備',372,286],['発進→外周へ合流',560,289],['外周直線（速度指定）',1250,289],['信号交差点で右折',2200,300],['坂道発進',2210,640],['踏切',2210,1030],['S字→クランク',1560,1620],['一時停止の交差点',925,1410],['駐車車両の回避',650,1410],['横断歩道',425,1410],['見通しの悪い交差点',200,850],['発着点に停車〜降車',300,340]];
+
+const $=s=>document.querySelector(s), NS='http://www.w3.org/2000/svg';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const T=s=>D[s]||'';
+const idOf=s=>{if(D[s])return D[s];if(s.startsWith('時間切れ → '))return 'Waktu habis → '+(D[s.slice(7)]||'');if(s.startsWith('ミラー調節：'))return 'Setel spion: '+(D[s.slice(6)]||'');let m=s.match(/^切り返し(\d)回目$/);if(m)return 'Koreksi ke-'+m[1];if(/km\/h/.test(s))return s.replace('km/h',' km/jam');return ''};
+const bi=s=>`${esc(s)}${idOf(s)?`<span class="id">${esc(idOf(s))}</span>`:''}`;
+const svg=$('#world');
+const car=(c,id)=>`<g id="${id}"><rect x="-13" y="-5.5" width="27" height="12" rx="3" fill="rgba(0,0,0,.18)"/><rect x="-13.5" y="-6" width="27" height="12" rx="3" fill="${c}" stroke="#2a2128" stroke-width=".8"/><rect x="3" y="-5" width="5" height="10" rx="1.2" fill="#2b2f3a"/><rect x="-11" y="-4.6" width="3" height="9.2" rx="1" fill="#2b2f3a"/></g>`;
+const NC='M1700 1421V1470C1700 1530 1610 1520 1610 1580C1610 1640 1700 1630 1700 1690V1698Q1700 1720 1678 1720H1572Q1550 1720 1550 1698V1632Q1550 1610 1528 1610H1422Q1400 1610 1400 1588V1421';
+const ROADS='M200 300H2200V1400H200Z M2200 300H2340 M2200 300V160 M200 850H900V1400';
+svg.innerHTML=`<defs><path id="nc" d="${NC}"/></defs>
+<rect x="-400" y="-400" width="3300" height="2700" fill="#dfe8d8"/>
+<g fill="none" stroke-linejoin="round">
+ <path d="${ROADS}" stroke="#c9c4ba" stroke-width="56"/><path d="${ROADS}" stroke="#fff" stroke-width="46"/><path d="${ROADS}" stroke="#6f737b" stroke-width="42"/>
+ <path d="M240 300H2160 M2200 340V1360 M2160 1400H240 M200 1360V340 M240 850H860 M900 890V1360" stroke="#fff" stroke-width="1.6" stroke-dasharray="12 10"/>
+ <use href="#nc" stroke="#b9b2a5" stroke-width="52"/><use href="#nc" stroke="#7a7e86" stroke-width="42"/>
+</g>
+<path d="M2232 640h10M2158 640h10" stroke="#fff" stroke-width="3"/><path d="M2172 279V300" stroke="#fff" stroke-width="2.5"/>
+<rect x="2120" y="1028" width="180" height="26" fill="#9a8a72"/><path d="M2120 1035H2300M2120 1047H2300" stroke="#cfd3d8" stroke-width="2.4"/>
+<path d="M2200 1010H2221" stroke="#fff" stroke-width="2.6"/><path d="M925 1400V1421M1379 1432H1421" stroke="#fff" stroke-width="2.6"/>
+<g fill="#fff">${Array.from({length:7},(_,i)=>`<rect x="405" y="${1381+i*5.6}" width="40" height="3"/>`).join('')}</g>
+<g fill="#a3a8ae"><rect x="226" y="730" width="104" height="93" rx="4"/><rect x="226" y="877" width="104" height="83" rx="4"/><rect x="96" y="760" width="78" height="190" rx="4"/></g>
+<circle cx="386" cy="274" r="3.5" fill="#f08a1c"/>
+<g transform="translate(650 1415) rotate(180)">${car('#7f8fa6','pk')}</g>
+<g id="others"></g>
+<g id="me"><rect x="-19.5" y="-6" width="40" height="13" rx="2" fill="rgba(0,0,0,.18)"/><rect x="-20" y="-6.5" width="29" height="13" rx="1.5" fill="#b9c0c7" stroke="#2a2128" stroke-width=".8"/><rect x="-18" y="-4.8" width="25" height="9.6" fill="#d6dbe0"/><rect x="10" y="-6.5" width="10.5" height="13" rx="2" fill="#e2447c" stroke="#2a2128" stroke-width=".8"/><rect x="17.5" y="-5.6" width="2.6" height="11.2" rx="1" fill="#2b2f3a"/><g id="blL" opacity="0"><rect x="18" y="-8" width="3" height="2.4" fill="#ffb22e"/><rect x="-21" y="-8" width="3" height="2.4" fill="#ffb22e"/></g><g id="blR" opacity="0"><rect x="18" y="5.6" width="3" height="2.4" fill="#ffb22e"/><rect x="-21" y="5.6" width="3" height="2.4" fill="#ffb22e"/></g><circle cx="14" cy="3.6" r="2.3" fill="#f6d5c1" stroke="#2a2128" stroke-width=".6"/><path id="cone" d="M0 0L70 -22A74 74 0 0 1 70 22Z" fill="#ffe04a" opacity="0" transform="translate(14 3.6)"/></g>
+<g id="fx"></g><g id="paths" visibility="hidden"></g>`;
+$('#mini').innerHTML=`<g fill="none" stroke-linejoin="round"><path d="M200 300H2200V1400H200Z M200 850H900V1400" stroke="#8a8e96" stroke-width="60"/><path d="${NC}" stroke="#8a8e96" stroke-width="40"/></g><g id="mcp"></g><circle id="mdot" r="46" fill="#e2447c" stroke="#fff" stroke-width="12"/>`;
+
+let G=1, st=null, cam={x:372,y:286};
+const pose={x:372.5,y:286,a:0};
+const me=$('#me'), cone=$('#cone');
+function setPose(x,y,a){pose.x=x;pose.y=y;pose.a=a;me.setAttribute('transform',`translate(${x} ${y}) rotate(${a})`);const d=$('#mdot');d.setAttribute('cx',x);d.setAttribute('cy',y)}
+const pathCache={};
+function P(d){if(pathCache[d])return pathCache[d];const p=document.createElementNS(NS,'path');p.setAttribute('d',d);$('#paths').appendChild(p);return pathCache[d]=p}
+const STOP={}, ABORT={};
+const chk=()=>{if(st.abort)throw ABORT};
+const frame=()=>new Promise(r=>requestAnimationFrame(r));
+async function wait(ms){const end=performance.now()+ms/G;while(performance.now()<end){await frame();chk()}}
+function camLoop(){const g=$('.inset');if(st&&g.offsetWidth){const w=g.offsetWidth,h=g.offsetHeight;const flat=$('#game').classList.contains('flat');const W=flat?Math.max(260,Math.min(540,w*.5)):230;const H=W*h/w;
+ cam.x+=(pose.x-cam.x)*.15;cam.y+=(pose.y-cam.y)*.15;svg.setAttribute('viewBox',`${cam.x-W/2} ${cam.y-H/2} ${W} ${H}`)}requestAnimationFrame(camLoop)}
+requestAnimationFrame(camLoop);
+function spd(v){$('#spd').textContent=Math.max(0,Math.round(v))}
+function gear(g){$('#gear').textContent=g}
+function icon(k,on){const e=$('#i-'+k);e.classList.toggle('on',on===true);e.classList.toggle('bad',on==='bad')}
+let blinkT=null,blinkDir=null;
+function blink(d){blinkDir=d;clearInterval(blinkT);$('#blL').setAttribute('opacity',0);$('#blR').setAttribute('opacity',0);$('#bl').classList.remove('on');$('#br').classList.remove('on');
+ if(!d)return;let on=0;blinkT=setInterval(()=>{on^=1;$(d==='L'?'#blL':'#blR').setAttribute('opacity',on);$(d==='L'?'#bl':'#br').classList.toggle('on',!!on)},380)}
+let lastSay='',voiceOn=true;
+let jaVoice=null;
+function pickVoice(){try{const vs=speechSynthesis.getVoices().filter(x=>/^ja/i.test(x.lang));const sc=x=>{const n=x.name;let s=0;if(/Natural|Neural|Online/i.test(n))s+=60;if(/Nanami|Keita|Aoi|Daichi|Mayu|Naoki|Shiori/i.test(n))s+=25;if(/Google/i.test(n))s+=45;if(/Premium|Enhanced|拡張|プレミアム/i.test(n))s+=40;if(/Kyoko|Otoya|O-ren|Hattori/i.test(n))s+=20;if(/Haruka|Ayumi|Ichiro|Sayaka/i.test(n))s+=5;if(!x.localService)s+=3;return s};vs.sort((a,b)=>sc(b)-sc(a));jaVoice=vs[0]||null}catch(e){}}
+if('speechSynthesis' in window){pickVoice();try{speechSynthesis.addEventListener('voiceschanged',pickVoice)}catch(e){}}
+const READ=[['止まれ','とまれ'],['S字','エスじ'],['50キロ','ごじゅっキロ'],['40キロ','よんじゅっキロ'],['発着点','はっちゃくてん'],['外周','がいしゅう'],['突き当たり','つきあたり']];
+function speak(t){if(!voiceOn||!t||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();if(!jaVoice)pickVoice();let s=t;for(const [a,b] of READ)s=s.split(a).join(b);s=s.replace(/[「」]/g,'');const u=new SpeechSynthesisUtterance(s);u.lang='ja-JP';u.rate=1.25;u.pitch=1;if(jaVoice)u.voice=jaVoice;speechSynthesis.speak(u)}catch(e){}}
+function say(t){lastSay=t||'';$('#say').innerHTML=t?`<span class="who">試験官 / Penguji</span>${bi(t)}`:'';if(!(st&&st.skipping))speak(t)}
+function toast(jp,id,col,ms){const d=document.createElement('div');d.style.color=col;d.innerHTML=`${esc(jp)}${id?`<span class="id">${esc(id)}</span>`:''}`;const t=$('#toast');while(t.children.length>1)t.firstChild.remove();t.appendChild(d);setTimeout(()=>d.remove(),ms/G)}
+function tag(t,col='#1a1418',ms=1600){toast(t,idOf(t),col,ms)}
+function flash(){const f=$('#flash');f.classList.add('on');setTimeout(()=>f.classList.remove('on'),500/G)}
+let head={yaw:0,pitch:0,ty:0,tp:0};
+const seat={f:0,d:0,tf:0,td:0},madj={room:1,left:1,right:1},madjT={room:1,left:1,right:1};
+function resetPosture(){seat.f=seat.tf=-1.4;seat.d=seat.td=-1.2;for(const k in madj){madj[k]=madjT[k]=0}beltVis(false)}
+function beltVis(on){$('#belt').classList.toggle('on',!!on)}
+const MIRK={'左ミラー':'left','ルームミラー':'room','右ミラー':'right'};
+async function seatAdj(){tag('シート調節','#4a4048',1800);seat.tf=0;seat.td=0;await wait(1900)}
+async function mirAdj(){for(const [k,lab,yaw,pt] of [['room','ルームミラー',-30,16],['left','左ミラー',-55,-2],['right','右ミラー',33,-2]]){head.ty=yaw;head.tp=pt;await wait(900);hl3(k,true);tag('ミラー調節：'+lab,'#4a4048',2000);await wait(500);madjT[k]=1;await wait(1700);hl3(k,false)}head.ty=0;head.tp=0;await wait(600)}
+async function beltOn(){beltVis(true);icon('belt',true);tag('シートベルト','#137a43',1200);await wait(1100)}
+async function engineOn(){tag('ブレーキを踏んでエンジン始動','#4a4048',1300);await wait(600);icon('eng',true);await wait(700)}
+async function fixPosture(){if(seat.tf<0||Object.values(madjT).some(v=>v<1)){tag('姿勢とミラーを直して再開','#4a4048',1500);seat.tf=0;seat.td=0;for(const k in madjT)madjT[k]=1;await wait(1500)}}
+async function look(list){for(const [a,lab] of list){cone.setAttribute('transform',`translate(14 3.6) rotate(${a})`);cone.setAttribute('opacity',.55);head.ty=a;head.tp=0;toast('目視：'+lab,'Lihat: '+T(lab),'#b07a00',1700);await wait(1700)}cone.setAttribute('opacity',0);head.ty=0;await wait(700)}
+const MIR={'左ミラー':[-55,-2],'ルームミラー':[-30,16],'右ミラー':[33,-2],'カーブミラーだけ':[-25,6]};
+async function mirror(list){for(const lab of list){const m=MIR[lab];if(m){head.ty=m[0];head.tp=m[1]}const mk=MIRK[lab];await wait(500);if(mk)hl3(mk,true);tag(lab,'#4a4048',1300);await wait(1200);if(mk)hl3(mk,false)}head.ty=0;head.tp=0;await wait(400)}
+async function fadeTo(x,y,a){const g=$('#game');g.style.transition='filter .18s';g.style.filter='brightness(.2)';await wait(200);setPose(x,y,a);cam.x=x;cam.y=y;g.style.filter='';await wait(150)}
+const ptAng=(p,s,L)=>{const a=p.getPointAtLength(Math.max(0,s-.6)),b=p.getPointAtLength(Math.min(L,s+.6));return Math.atan2(b.y-a.y,b.x-a.x)};
+async function drive(d,o={}){const p=P(d),L=p.getTotalLength();const from=o.from??0,to=o.to??L;const dir=to>=from?1:-1,tot=Math.abs(to-from)||1;
+ const v0=o.v0??20,v1=o.v1??v0;const s0=p.getPointAtLength(from);
+ if(Math.hypot(s0.x-pose.x,s0.y-pose.y)>3)await fadeTo(s0.x,s0.y,ptAng(p,from,L)*180/Math.PI);
+ let s=from,last=performance.now(),hit=false;
+ while(true){await frame();chk();const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;
+  const u=Math.min(1,Math.abs(s-from)/tot);const v=o.vf?o.vf(u):(v1<v0?Math.sqrt(v1*v1+(v0*v0-v1*v1)*(1-u)):v0+(v1-v0)*u);
+  s+=dir*Math.max(v,2.5)*1.667*2.4*G*dt;const done=dir>0?s>=to:s<=to;if(done)s=to;
+  const q=p.getPointAtLength(s),an=ptAng(p,s,L);let x=q.x,y=q.y;
+  if(o.lat){const l=o.lat(u);x+=-Math.sin(an)*l;y+=Math.cos(an)*l;if(o.edge&&Math.abs(l)>=o.edge&&!hit){hit=true;flash();tag(o.edgeTag||'縁石に接触','#c4202b',1400)}}
+  setPose(x,y,an*180/Math.PI);spd(done?(o.vf?o.vf(1):v1):v);if(done)break}}
+const others=[];
+function other(col,x,y,a){const g=document.createElementNS(NS,'g');g.innerHTML=car(col,'o'+others.length);$('#others').appendChild(g);const m=mk3Car(col);
+ const o={g,m,set(x,y,a){g.setAttribute('transform',`translate(${x} ${y}) rotate(${a})`);if(m){m.position.set(x,0,y);m.rotation.y=-a*Math.PI/180}}};o.set(x,y,a);others.push(o);return o}
+async function moveO(o,d,{v0=25,v1=v0,to}={}){const p=P(d),L=p.getTotalLength(),T2=to??L;let s=0,last=performance.now();
+ while(s<T2){await frame();chk();const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;const u=s/T2;const v=v1<v0?Math.sqrt(v1*v1+(v0*v0-v1*v1)*(1-u)):v0+(v1-v0)*u;s=Math.min(T2,s+Math.max(v,2.5)*1.667*2.4*G*dt);const q=p.getPointAtLength(s);o.set(q.x,q.y,ptAng(p,s,L)*180/Math.PI)}}
+function clearOthers(){others.splice(0).forEach(o=>{o.g.remove();if(o.m)scene3.remove(o.m)})}
+
+/* ---------- 3D ---------- */
+let scene3=null,cam3,ren3,myCar,view='driver';
+const M=c=>new THREE.MeshLambertMaterial({color:c});const MD=c=>new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});
+function seg(x1,y1,x2,y2,w,col,h,ext=0){const len=Math.hypot(x2-x1,y2-y1)+ext*2;const g=new THREE.PlaneGeometry(len,w);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,M(col));m.position.set((x1+x2)/2,h,(y1+y2)/2);m.rotation.y=-Math.atan2(y2-y1,x2-x1);scene3.add(m);return m}
+function box(x,y,z,sx,sy,sz,col,ry=0,parent=scene3){const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),M(col));m.position.set(x,y,z);m.rotation.y=ry;parent.add(m);return m}
+function ribbon(d,w,h,col,off=0){const p=P(d),L=p.getTotalLength(),pos=[],idx=[];let n=0;
+ for(let s=0;s<=L+.01;s+=3){const q=p.getPointAtLength(Math.min(s,L)),a=ptAng(p,Math.min(s,L),L),nx=-Math.sin(a),ny=Math.cos(a);
+  const c1=off-w/2,c2=off+w/2;pos.push(q.x+nx*c1,h,q.y+ny*c1,q.x+nx*c2,h,q.y+ny*c2);if(n)idx.push(2*n-2,2*n-1,2*n,2*n-1,2*n+1,2*n);n++}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+ const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:col,side:THREE.DoubleSide}));scene3.add(m)}
+function label(t,x,y,z,sc=1,bg='#ffffff',fg='#1a1418'){const c=document.createElement('canvas');c.width=512;c.height=128;const k=c.getContext('2d');k.fillStyle=bg;k.fillRect(0,0,512,128);k.fillStyle=fg;k.font='900 64px "Yu Gothic","Noto Sans JP",sans-serif';k.textAlign='center';k.textBaseline='middle';k.fillText(t,256,66);
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));s.position.set(x,y,z);s.scale.set(48*sc,12*sc,1);scene3.add(s)}
+function ext(pts,depth,mat,bev=.35){const s=new THREE.Shape();pts.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));const g=new THREE.ExtrudeGeometry(s,{depth,bevelEnabled:bev>0,bevelSize:bev,bevelThickness:bev,bevelSegments:2,curveSegments:4});g.translate(0,0,-depth/2);return new THREE.Mesh(g,mat)}
+function mk3Car(col){if(!scene3)return null;const g=new THREE.Group();const body=new THREE.MeshPhongMaterial({color:col,shininess:70,specular:0x666666}),glass=new THREE.MeshPhongMaterial({color:0x1f2a36,shininess:120,specular:0xaaaaaa});
+ g.add(ext([[-13.4,1.9],[13.2,1.9],[13.5,3.2],[13.3,4.7],[12.3,5.6],[6.6,6.3],[-11.5,6.3],[-13.3,5.5],[-13.6,3.4]],10.8,body,.5));
+ g.add(ext([[-9.3,6.2],[6.4,6.2],[2.4,9.4],[-6.6,9.4]],9.8,glass,.25));
+ const roof=ext([[-6.8,9.3],[2.6,9.3],[2.2,9.75],[-6.4,9.75]],9.6,body,.25);g.add(roof);
+ const tire=new THREE.MeshLambertMaterial({color:0x151515}),hub=new THREE.MeshPhongMaterial({color:0xbfc4c9,shininess:80});
+ for(const [x,z] of [[8.4,5.6],[-8.4,5.6],[8.4,-5.6],[-8.4,-5.6]]){const t=new THREE.Mesh(new THREE.CylinderGeometry(2.4,2.4,1.7,18),tire);t.rotation.x=Math.PI/2;t.position.set(x,2.4,z);g.add(t);const hb=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.3,1.8,12),hub);hb.rotation.x=Math.PI/2;hb.position.set(x,2.4,z);g.add(hb)}
+ const hl=new THREE.MeshBasicMaterial({color:0xfdf6d8}),tl=new THREE.MeshBasicMaterial({color:0xc8102e}),dk=new THREE.MeshLambertMaterial({color:0x222222});
+ for(const z of [-4,4]){box(13.6,4.3,z,.6,1.1,2.6,0,0,g).material=hl;box(-13.7,4.6,z,.6,1.1,2.4,0,0,g).material=tl;box(6.3,6.9,z*1.62,1.4,1,.7,0,0,g).material=body}
+ box(13.75,2.8,0,.5,1.2,7,0,0,g).material=dk;box(-13.8,2.4,0,.5,.9,9,0,0,g).material=dk;
+ scene3.add(g);return g}
+function mkPerson(shirt=0x2a5bd7,pants=0x2b2f45,skin=0xc99a76,hair=0x1b1410){const g=new THREE.Group(),mS=M(shirt),mP=M(pants),mK=M(skin),mH=M(hair),mShoe=M(0x222222);
+ const limb=(r1,r2,len,mat)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,len,10),mat);m.position.y=-len/2;return m};
+ const legs=[],arms=[];
+ for(const z of [-.55,.55]){const pv=new THREE.Group();pv.position.set(0,4.8,z);pv.add(limb(.42,.34,4.4,mP));const sh=new THREE.Mesh(new THREE.BoxGeometry(1.1,.45,.6),mShoe);sh.position.set(.25,-4.5,0);pv.add(sh);g.add(pv);legs.push(pv)}
+ const hip=new THREE.Mesh(new THREE.BoxGeometry(1,0.8,1.9),mP);hip.position.y=5;g.add(hip);
+ const tor=new THREE.Mesh(new THREE.CylinderGeometry(1.05,.9,3.3,12),mS);tor.scale.z=1.05;tor.scale.x=.62;tor.position.y=6.9;g.add(tor);
+ for(const z of [-1.25,1.25]){const pv=new THREE.Group();pv.position.set(0,8.3,z);const up=limb(.3,.26,3.1,mS);pv.add(up);const hd=new THREE.Mesh(new THREE.SphereGeometry(.28,8,6),mK);hd.position.y=-3.25;pv.add(hd);g.add(pv);arms.push(pv)}
+ const nk=new THREE.Mesh(new THREE.CylinderGeometry(.3,.35,.5,8),mK);nk.position.y=8.75;g.add(nk);
+ const hd=new THREE.Mesh(new THREE.SphereGeometry(.85,16,12),mK);hd.scale.set(.95,1.1,.9);hd.position.y=9.7;g.add(hd);
+ const hr=new THREE.Mesh(new THREE.SphereGeometry(.9,16,10,0,Math.PI*2,0,Math.PI*.55),mH);hr.position.y=9.85;hr.position.x=-.08;g.add(hr);
+ g.userData={ph:0,swing(p){const s=Math.sin(p)*.55;legs[0].rotation.z=s;legs[1].rotation.z=-s;arms[0].rotation.z=-s*.8;arms[1].rotation.z=s*.8}};
+ scene3.add(g);return g}
+function mk3Walker(){if(!scene3)return null;return mkPerson(0x2a5bd7,0x2b2f45)}
+function walk3(w,x,y){const dx=x-w.position.x,dz=y-w.position.z,d=Math.hypot(dx,dz);if(d>.01&&d<10){w.rotation.y=-Math.atan2(dz,dx);w.userData.ph+=d*.55;w.userData.swing(w.userData.ph)}w.position.set(x,0,y)}
+function init3(){
+ if(!window.THREE){$('#game').classList.add('flat');return}
+ try{ren3=new THREE.WebGLRenderer({antialias:true})}catch(e){$('#game').classList.add('flat');return}
+ ren3.setPixelRatio(Math.min(2,devicePixelRatio));$('#three').appendChild(ren3.domElement);
+ scene3=new THREE.Scene();scene3.background=new THREE.Color(0xbfdcf5);scene3.fog=new THREE.Fog(0xcfe3f2,700,2200);
+ cam3=new THREE.PerspectiveCamera(70,1,.4,4000);scene3.add(cam3);
+ scene3.add(new THREE.HemisphereLight(0xffffff,0x7d8f6c,.62));const dl=new THREE.DirectionalLight(0xffffff,.38);dl.position.set(300,800,200);scene3.add(dl);
+ const gr=new THREE.Mesh(new THREE.PlaneGeometry(8000,8000),M(0x9cc085));gr.rotation.x=-Math.PI/2;gr.position.set(1200,0,900);scene3.add(gr);
+ const R=[[200,300,2200,300],[2200,300,2200,1400],[2200,1400,200,1400],[200,1400,200,300],[2200,300,2340,300],[2200,300,2200,160],[200,850,900,850],[900,850,900,1400]];
+ for(const r of R){seg(...r,56,0xc9c4ba,.05,28);seg(...r,46,0xffffff,.1,23);seg(...r,42,0x6f737b,.15,21)}
+ const dash=(x1,y1,x2,y2)=>{const L=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/L,uy=(y2-y1)/L;for(let s=0;s+12<=L;s+=22)seg(x1+ux*s,y1+uy*s,x1+ux*(s+12),y1+uy*(s+12),1.6,0xffffff,.2)};
+ dash(240,300,2160,300);dash(2200,340,2200,1360);dash(2160,1400,240,1400);dash(200,1360,200,340);dash(240,850,860,850);dash(900,890,900,1360);
+ ribbon(NC,52,.12,0xb9b2a5);ribbon(NC,42,.18,0x7a7e86);
+ seg(2172,279,2172,300,2.5,0xffffff,.25);seg(2200,1010,2221,1010,2.6,0xffffff,.25);seg(925,1400,925,1421,2.6,0xffffff,.25);seg(1379,1432,1421,1432,2.6,0xffffff,.3);label('止まれ',1428,16,1446,.3,'#dd2222','#ffffff');seg(2232,640,2242,640,3,0xffffff,.25);seg(2158,640,2168,640,3,0xffffff,.25);
+ for(let i=0;i<7;i++)seg(405,1382.5+i*5.6,445,1382.5+i*5.6,3,0xffffff,.25);
+ seg(2120,1041,2300,1041,26,0x9a8a72,.3);for(let i=0;i<12;i++)box(2126+i*15,.6,1041,3,.6,24,0x5b4a38);box(2210,1,1035,180,1,1.4,0xcfd3d8);box(2210,1,1047,180,1,1.4,0xcfd3d8);
+ box(2232,15,262,2,30,2,0x555555);box(2232,31,262,4,8,28,0x222222);
+ SIG.length=0;[[0x2ee67a,-9],[0x3a3420,0],[0x3a1d1d,9]].forEach(([c,z])=>{const l=new THREE.Mesh(new THREE.SphereGeometry(2.6,12,8),new THREE.MeshBasicMaterial({color:c}));l.position.set(2229.5,31,262+z);scene3.add(l);SIG.push(l)});
+ box(2245,10,995,1.6,20,1.6,0x666666);const xg=new THREE.Group();xg.position.set(2245,20,994);box(0,0,0,18,3,.6,0xe8c21b,0,xg).rotation.z=.7;box(0,0,0,18,3,.6,0xe8c21b,0,xg).rotation.z=-.7;scene3.add(xg);
+ box(940,7,1436,1.4,14,1.4,0x666666);const tri=new THREE.Mesh(new THREE.CircleGeometry(6,3),new THREE.MeshBasicMaterial({color:0xdd2222,side:THREE.DoubleSide}));tri.position.set(939,16,1436);tri.rotation.set(0,Math.PI/2,-Math.PI/2);scene3.add(tri);
+ label('止まれ',945,24,1436,.55,'#dd2222','#ffffff');
+ box(278,20,776,104,40,93,0xa3a8ae);box(278,20,918,104,40,83,0xb0aaa2);box(135,15,855,78,30,190,0x9ea3a9);
+ box(168,6,824,1,12,1,0x777777);const mr=new THREE.Mesh(new THREE.TorusGeometry(3,.7,8,16),M(0xf08a1c));mr.position.set(168,13,824);mr.rotation.y=-Math.PI/4;scene3.add(mr);
+ box(386,5,274,1.6,10,1.6,0xf08a1c);
+ const pk=mk3Car(0x7f8fa6);pk.position.set(650,0,1415);pk.rotation.y=Math.PI;
+ for(let x=500;x<2000;x+=160){box(x,9,250,6,18,6,0x6b8f4e);box(x,20,250,16,10,16,0x5d8a43)}
+ label('発着点',330,30,236,.6);label('速度指定区間 50km/h',1150,30,236,1.1);label('上り坂',2258,26,560,.7);label('坂の頂上',2258,44,780,.7);label('下り坂',2258,36,890,.7);
+ label('S字',1640,20,1470,.6);label('クランク',1620,20,1760,.7);label('見通しの悪い交差点',290,50,850,1.1);label('横断歩道',425,22,1440,.7);
+ hill3();site3();
+ [[700,256,1.6,0xd9534f,0x333344],[1320,1448,-1.6,0xf2c14e,0x2b3a55],[520,1446,3.1,0x5cb85c,0x3a3a3a],[2262,760,3.1,0xffffff,0x1f2f4f],[410,258,1.2,0x8e44ad,0x2b2b2b]].forEach(([x,z,r,s,pn])=>{const pp=mkPerson(s,pn);pp.position.set(x,0,z);pp.rotation.y=r});
+ buildCockpit();
+ const rs=()=>{const g=$('#three');const w=g.clientWidth,h=g.clientHeight;if(!w)return;ren3.setSize(w,h,false);cam3.aspect=w/h;cam3.fov=w/h<1?86:70;cam3.updateProjectionMatrix()};new ResizeObserver(rs).observe($('#three'));rs();
+ const mcam={room:new THREE.PerspectiveCamera(22,3.1,.5,1600),left:new THREE.PerspectiveCamera(30,1.6,.5,1600),right:new THREE.PerspectiveCamera(30,1.6,.5,1600)};
+ let fr=0;
+ const loop=()=>{requestAnimationFrame(loop);if(!st||$('#run').classList.contains('hide'))return;fr++;
+  head.yaw+=(head.ty-head.yaw)*.055;head.pitch+=(head.tp-head.pitch)*.06;
+  seat.f+=(seat.tf-seat.f)*.05;seat.d+=(seat.td-seat.d)*.05;for(const k in madj)madj[k]+=(madjT[k]-madj[k])*.04;
+  const a=pose.a*Math.PI/180,fx=Math.cos(a),fz=Math.sin(a);const hh=hAt(pose.x,pose.y),sl=Math.atan2(hAt(pose.x+fx*4,pose.y+fz*4)-hAt(pose.x-fx*4,pose.y-fz*4),8);
+  myCar.position.set(pose.x,hh,pose.y);myCar.rotation.order='YZX';myCar.rotation.y=-a;myCar.rotation.z=sl;
+  $('#game').classList.toggle('nodrv',view!=='driver');
+  const eyeL=[14.6+seat.f,14.2+seat.d,3.6];const eyeW=()=>{const v=new THREE.Vector3(...eyeL);myCar.updateMatrixWorld();return v.applyMatrix4(myCar.matrixWorld)};
+  if(!chaseCar)chaseCar=mk3Truck(0xe2447c);
+  let inside=view==='driver'||(view==='board'&&boardT.t>.62);
+  if(view==='driver'){const e=eyeW();cam3.position.copy(e);
+   const ya=a+head.yaw*Math.PI/180,pi=(head.pitch-4)*Math.PI/180+sl;cam3.lookAt(e.x+Math.cos(ya)*Math.cos(pi),e.y+Math.sin(pi),e.z+Math.sin(ya)*Math.cos(pi))}
+  else if(view==='board'){const t=sm(Math.min(1,boardT.t)),e=eyeW();const P0=boardT.p0,P1=boardT.mid;let x,y,z;
+   if(t<.5){const u=t/.5;x=P0[0]+(P1[0]-P0[0])*u;y=P0[1]+(P1[1]-P0[1])*u;z=P0[2]+(P1[2]-P0[2])*u}else{const u=(t-.5)/.5;x=P1[0]+(e.x-P1[0])*u;y=P1[1]+(e.y-P1[1])*u;z=P1[2]+(e.z-P1[2])*u}
+   cam3.position.set(x,y,z);const ya=boardT.y0+(a-boardT.y0)*sm(Math.max(0,(t-.3)/.7)),pi=-10*Math.PI/180*(1-t)-4*Math.PI/180*t;cam3.lookAt(x+Math.cos(ya)*Math.cos(pi),y+Math.sin(pi),z+Math.sin(ya)*Math.cos(pi))}
+  else if(view==='walker'&&curWalker){const w=curWalker;w.visible=false;const ya=-w.rotation.y+head.yaw*Math.PI/180,pi=(head.pitch-7)*Math.PI/180;cam3.position.set(w.position.x,9.4,w.position.z);cam3.lookAt(w.position.x+Math.cos(ya)*Math.cos(pi),9.4+Math.sin(pi),w.position.z+Math.sin(ya)*Math.cos(pi))}
+  else{if(curWalker)curWalker.visible=true;const ya=a+head.yaw*Math.PI/180*.3;cam3.position.set(pose.x-Math.cos(ya)*42,30+hh,pose.y-Math.sin(ya)*42);cam3.lookAt(pose.x+fx*18,2+hh,pose.y+fz*18)}
+  myCar.visible=inside;chaseCar.visible=!inside;chaseCar.position.set(pose.x,hh,pose.y);chaseCar.rotation.order='YZX';chaseCar.rotation.y=-a;chaseCar.rotation.z=sl;
+  if(inside&&Math.abs(head.yaw)<100){
+   for(const k of ['room','left','right']){const c=mcam[k],off=1-madj[k];let px,pz,py,yaw,pt;
+    if(k==='room'){const v=new THREE.Vector3(18.9,16.3,2.3).applyMatrix4(myCar.matrixWorld);px=v.x;py=v.y;pz=v.z;yaw=a+Math.PI-off*.5;pt=-.03-off*.35-sl}
+    else{const sd=k==='left'?-1:1;const v=new THREE.Vector3(19.6,15.2,9*sd).applyMatrix4(myCar.matrixWorld);px=v.x;py=v.y;pz=v.z;yaw=a+Math.PI-sd*(.1-off*.55);pt=-.12-off*.3-sl}
+    c.position.set(px,py,pz);c.lookAt(px+Math.cos(yaw)*Math.cos(pt),py+Math.sin(pt),pz+Math.sin(yaw)*Math.cos(pt));
+    ren3.setRenderTarget(MRT[k]);ren3.render(scene3,c)}
+   ren3.setRenderTarget(null)}
+  if(fr%5===0)drawCluster();
+  ren3.render(scene3,cam3)};loop()}
+const MRT={},MFR={};let clusterCtx,clusterTex,doorPivot=null;const boardT={t:0,p0:[0,0,0],mid:[0,0,0],y0:0};
+function mirFace(k,w,hgt){const rt=new THREE.WebGLRenderTarget(k==='room'?512:256,k==='room'?165:160);rt.texture.wrapS=THREE.RepeatWrapping;rt.texture.repeat.x=-1;rt.texture.offset.x=1;MRT[k]=rt;
+ const g=new THREE.PlaneGeometry(w,hgt);g.rotateY(-Math.PI/2);return new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:rt.texture}))}
+
+function mk3Truck(col){const g=new THREE.Group();const body=new THREE.MeshPhongMaterial({color:col,shininess:70,specular:0x666666}),glass=new THREE.MeshPhongMaterial({color:0x1f2a36,shininess:120,specular:0xaaaaaa});
+ g.add(ext([[10,3.8],[20.3,3.8],[20.4,12],[20.1,17.6],[19.1,18.7],[10,18.7]],12.2,body,.4));
+ box(20.55,15,0,.2,5,11,0,0,g).material=glass;for(const sd of [-1,1]){box(15.5,15,6.75*sd,7,4.2,.15,0,0,g).material=glass}
+ box(20.7,5,0,.6,2,12.8,0x2a2a2a,0,g);for(const sd of [-1,1]){box(20.8,6.6,5*sd,.3,1.2,2.4,0,0,g).material=new THREE.MeshBasicMaterial({color:0xfdf6d8})}
+ box(-1,3.2,0,38,1.2,8,0x1e1e1e,0,g);box(-5.5,5.3,0,29,.8,13,0x9aa3ab,0,g);
+ for(const sd of [-1,1])box(-5.5,7.1,6.35*sd,29,2.8,.35,0xc9cfd4,0,g);box(-19.9,7.1,0,.35,2.8,13,0xc9cfd4,0,g);box(8.7,9.5,0,.6,8,12.4,0x9aa3ab,0,g);
+ for(const sd of [-1,1])box(-20.1,5.6,5*sd,.3,1,2,0,0,g).material=new THREE.MeshBasicMaterial({color:0xc8102e});
+ const tire=new THREE.MeshLambertMaterial({color:0x151515}),hub=new THREE.MeshPhongMaterial({color:0xbfc4c9,shininess:80});
+ for(const [x,z,wd] of [[14,6.1,2],[14,-6.1,2],[-11,5.4,3.4],[-11,-5.4,3.4]]){const tt=new THREE.Mesh(new THREE.CylinderGeometry(3.6,3.6,wd,20),tire);tt.rotation.x=Math.PI/2;tt.position.set(x,3.6,z);g.add(tt);const hb=new THREE.Mesh(new THREE.CylinderGeometry(1.8,1.8,wd+.1,12),hub);hb.rotation.x=Math.PI/2;hb.position.set(x,3.6,z);g.add(hb)}
+ for(const sd of [-1,1]){box(20.2,14.6,7.6*sd,.4,.4,2.6,0x222222,0,g);box(20.2,14.6,9*sd,.6,2.8,1.5,0x1b1b1b,0,g)}
+ scene3.add(g);return g}
+function buildCockpit(){myCar=new THREE.Group();const add=(m,x,y,z)=>{m.position.set(x,y,z);myCar.add(m);return m};const B=(x,y,z,sx,sy,sz,c)=>box(x,y,z,sx,sy,sz,c,0,myCar);
+ B(19,10.9,0,2.6,1.4,12.4,0x2b2b30);B(17.9,9.7,0,1,2,12.4,0x34343a);B(18.4,11.95,3.6,1.1,.6,3.2,0x222226);
+ const cv=document.createElement('canvas');cv.width=512;cv.height=200;clusterCtx=cv.getContext('2d');clusterTex=new THREE.CanvasTexture(cv);
+ const cg=new THREE.PlaneGeometry(2.6,1);cg.rotateY(-Math.PI/2);add(new THREE.Mesh(cg,new THREE.MeshBasicMaterial({map:clusterTex})),17.83,11.35,3.6);
+ const wg=new THREE.Group();wg.position.set(16.6,10.9,3.6);wg.rotation.z=-.95;myCar.add(wg);const tg=new THREE.TorusGeometry(1.7,.15,10,32);tg.rotateY(Math.PI/2);wg.add(new THREE.Mesh(tg,M(0x141414)));
+ box(0,-.15,0,.22,.3,3.2,0x2a2a2a,0,wg);box(0,-.8,0,.22,1.5,.3,0x2a2a2a,0,wg);box(0,0,0,.32,.9,1.1,0x1e1e1e,0,wg);
+ for(const sd of [-1,1]){B(20,15.4,6.25*sd,.6,7.4,.6,0x1e1e22)}
+ B(19.8,19,0,1,.6,12.8,0x2a2a2e);B(15,19.4,0,10,.2,12.8,0xcfcac2);B(10.2,8,0,.3,8,12.6,0x3a3a40);
+ for(const sd of [-1,1]){B(15,11.2,6.4*sd,9,4,.35,0x3a3a40);B(15,13.3,6.3*sd,9,.4,.6,0x2a2a2e)}
+ B(-5.5,5.3,0,29,.8,13,0x9aa3ab);for(const sd of [-1,1])B(-5.5,7.1,6.35*sd,29,2.8,.35,0xc9cfd4);B(-19.9,7.1,0,.35,2.8,13,0xc9cfd4);
+ B(19.1,17.4,2.3,.2,1.4,.2,0x222222);MFR.room=B(19.1,16.3,2.3,.35,.9,2.6,0x1b1b1b);add(mirFace('room',2.35,.72),18.91,16.3,2.3);
+ for(const [k,sd] of [['left',-1],['right',1]]){B(20.2,15.2,7.6*sd,.4,.4,2.4,0x222222);MFR[k]=B(20.2,15.2,9*sd,.6,2.8,1.6,0x1b1b1b);add(mirFace(k,1.35,2.5),19.88,15.2,9*sd)}
+ scene3.add(myCar)}
+function hl3(k,on){if(MFR[k])MFR[k].material.color.set(on?0xffb22e:0x1b1b1b)}
+function drawCluster(){if(!clusterCtx)return;const c=clusterCtx,v=+$('#spd').textContent||0;c.fillStyle='#0d0f14';c.fillRect(0,0,512,200);
+ const g=(cx,val,max,lab)=>{c.strokeStyle='#3a4050';c.lineWidth=10;c.beginPath();c.arc(cx,110,72,Math.PI*.8,Math.PI*2.2);c.stroke();c.strokeStyle='#e8eef7';c.lineWidth=3;
+  for(let i=0;i<=10;i++){const an=Math.PI*.8+Math.PI*1.4*i/10;c.beginPath();c.moveTo(cx+Math.cos(an)*60,110+Math.sin(an)*60);c.lineTo(cx+Math.cos(an)*70,110+Math.sin(an)*70);c.stroke()}
+  const an=Math.PI*.8+Math.PI*1.4*Math.min(1,val/max);c.strokeStyle='#ff5a3a';c.lineWidth=5;c.beginPath();c.moveTo(cx,110);c.lineTo(cx+Math.cos(an)*62,110+Math.sin(an)*62);c.stroke();
+  c.fillStyle='#e8eef7';c.font='bold 30px sans-serif';c.textAlign='center';c.fillText(lab,cx,170)};
+ g(150,v,120,v+' km/h');const eng=$('#i-eng').classList.contains('on');g(370,eng?(v?900+v*45:800):0,8000,eng?'rpm':'OFF');
+ if(blinkDir){c.fillStyle='#3be37a';c.font='bold 40px sans-serif';c.fillText(blinkDir==='L'?'◀':'▶',blinkDir==='L'?40:470,60)}
+ clusterTex.needsUpdate=true}
+async function openDoor(){if(curWalker){curWalker.rotation.y=Math.PI/2}head.ty=0;await wait(300);
+ doorPivot=new THREE.Group();doorPivot.position.set(20.2,0,6.6);const dm=new THREE.MeshPhongMaterial({color:0xe2447c,shininess:70});const d=new THREE.Mesh(new THREE.BoxGeometry(8.5,8.6,.45),dm);d.position.set(-4.25,8.2,0);doorPivot.add(d);
+ const gl=new THREE.Mesh(new THREE.BoxGeometry(6,2.8,.25),new THREE.MeshPhongMaterial({color:0x1f2a36,shininess:120}));gl.position.set(-4.4,15,0);gl.scale.set(1.15,1.5,1);doorPivot.add(gl);chaseCar.add(doorPivot);
+ tag('ドアを開ける','#4a4048',1400);for(let i=0;i<=30;i++){doorPivot.rotation.y=1.05*sm(i/30);await wait(30)}await wait(300)}
+async function getIn(){const w=curWalker;resetPosture();boardT.p0=[w.position.x,9.4,w.position.z];const m=new THREE.Vector3(14,12.5,13).applyMatrix4(chaseCar.matrixWorld);boardT.mid=[m.x,m.y,m.z];boardT.y0=-Math.PI/2;boardT.t=0;
+ w.visible=false;view='board';tag('運転席に乗る','#4a4048',1800);const T0=performance.now();while(boardT.t<1){await frame();chk();boardT.t=Math.min(1,(performance.now()-T0)*G/2400)}
+ if(doorPivot){chaseCar.remove(doorPivot);doorPivot=null}tag('ドアを閉める','#4a4048',1200);await wait(700)}
+
+const HILL=20,sm=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+function hRoad(y){return y<520?0:y<760?HILL*sm((y-520)/240):y<820?HILL:y<950?HILL*(1-sm((y-820)/130)):0}
+function hAt(x,y){if(x<2150||x>2250)return 0;return hRoad(y)}
+function strip(xa,xb,ha,hb,col,off){const pos=[],idx=[];let n=0;for(let y=505;y<=965;y+=6){const r=hRoad(y);pos.push(xa,r*ha+off,y,xb,r*hb+off,y);if(n)idx.push(2*n-2,2*n,2*n-1,2*n-1,2*n,2*n+1);n++}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();scene3.add(new THREE.Mesh(g,MD(col)))}
+function hill3(){strip(2172,2228,1,1,0xc9c4ba,.25);strip(2177,2223,1,1,0xffffff,.3);strip(2179,2221,1,1,0x6f737b,.35);
+ strip(2228,2320,1,0,0x8fb87a,.2);strip(2080,2172,0,1,0x8fb87a,.2);
+ for(let y=520;y<950;y+=22){const q=new THREE.Mesh(new THREE.PlaneGeometry(1.6,12),M(0xffffff));q.rotation.x=-Math.PI/2+Math.atan2(hRoad(y+7)-hRoad(y-7),14)*-1;q.position.set(2200,hRoad(y+6)+.45,y+6);scene3.add(q)}
+ for(const x of [2237,2163]){const q=new THREE.Mesh(new THREE.PlaneGeometry(10,3),M(0xffffff));q.rotation.x=-Math.PI/2;q.position.set(x,hRoad(640)+.45,640);scene3.add(q)}
+ for(let y=530;y<950;y+=40)for(const x of [2232,2168]){box(x,hRoad(y)+2,y,.8,4,.8,0xffffff)}}
+function stripePole(x,z,hgt=14){for(let i=0;i<hgt/2;i++)box(x,1+i*2,z,1.2,2,1.2,i%2?0xffffff:0xd8262e)}
+function site3(){
+ const fence=[[-40,90,2460,90],[2460,90,2460,1880],[2460,1880,-40,1880],[-40,1880,-40,90]],fm=new THREE.MeshLambertMaterial({color:0x2f6b4a,transparent:true,opacity:.35,side:THREE.DoubleSide});
+ for(const [x1,y1,x2,y2] of fence){const L=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/L,uy=(y2-y1)/L;for(let s=0;s<=L;s+=40)box(x1+ux*s,7,y1+uy*s,1.2,14,1.2,0x4b5a4b);
+  const pn=new THREE.Mesh(new THREE.PlaneGeometry(L,13),fm);pn.position.set((x1+x2)/2,6.5,(y1+y2)/2);pn.rotation.y=-Math.atan2(y2-y1,x2-x1);scene3.add(pn);seg(x1,y1,x2,y2,1,0x4b5a4b,13.6)}
+ box(500,32,150,420,64,90,0xeeeeea);for(let f=0;f<3;f++)box(500,13+f*19,195.6,396,7,.8,0x37556e);box(500,65,150,430,3,96,0xb7b7b0);box(500,5,212,90,1.6,26,0xcfcfcf);
+ label('運転免許試験場',500,80,196,2.4,'#1f4e8c','#ffffff');
+ for(const [x,c] of [[300,0xd8262e],[330,0xffffff],[360,0x2a5bd7]]){box(x,14,232,.8,28,.8,0xdddddd);box(x+4,25,232,8,5,.3,c)}
+ for(let i=0;i<7;i++){const c=mk3Car(0xf4f4f2);c.position.set(800+i*26,0,212);c.rotation.y=-Math.PI/2;box(0,11.2,0,2.4,2.6,7,0xffd400,0,c)}
+ const tw=new THREE.Mesh(new THREE.CylinderGeometry(6,8,44,16),M(0xd9d6cf));tw.position.set(1500,22,850);scene3.add(tw);box(1500,49,850,26,11,26,0x2b4458);box(1500,55.5,850,30,2,30,0xb7b7b0);label('監視塔',1500,66,850,.8);
+ for(let k=0;k<4;k++){const x0=1320+k*45;seg(x0,600,x0,690,1.2,0xffffff,.1);if(k===3)seg(x0+45,600,x0+45,690,1.2,0xffffff,.1);stripePole(x0,595);stripePole(x0,695)}seg(1320,690,1500,690,1.2,0xffffff,.1);label('方向変換',1410,24,640,.7);
+ for(let k=0;k<3;k++){seg(1700,620+k*40,1880,620+k*40,1.2,0xffffff,.1)}stripePole(1700,610);stripePole(1880,610);stripePole(1700,710);stripePole(1880,710);label('縦列駐車',1790,24,660,.7);
+ const cone=(x,z)=>{const c=new THREE.Mesh(new THREE.ConeGeometry(1.6,4.5,12),M(0xff7a1a));c.position.set(x,2.3,z);scene3.add(c);box(x,.2,z,3.4,.4,3.4,0x222222)};
+ [[1740,1480],[1660,1480],[1570,1560],[1660,1660],[1740,1740],[1520,1760],[1590,1660],[1440,1660],[1360,1560],[1360,1480]].forEach(([x,z])=>cone(x,z));
+ [[2160,240,'1'],[2258,470,'2'],[2258,995,'3'],[2150,1455,'4'],[1760,1455,'5'],[1440,1460,'6'],[960,1455,'7'],[700,1455,'8'],[470,1455,'9'],[150,1350,'10'],[150,800,'11'],[150,340,'12']].forEach(([x,z,n])=>{box(x,9,z,1,18,1,0x888888);label(n,x,20,z,.45,'#1f4e8c','#ffffff')});
+ for(let x=300;x<2200;x+=260){box(x,15,248,1,30,1,0x9aa0a6);box(x,29.5,254,1,1,12,0x9aa0a6);box(x,29,260,3,1,4,0xfffbe0)}
+ for(let x=300;x<2200;x+=260){box(x,15,1452,1,30,1,0x9aa0a6);box(x,29.5,1446,1,1,12,0x9aa0a6);box(x,29,1440,3,1,4,0xfffbe0)}
+ ribbonStriped(NC,2.5,1,21.5);ribbonStriped(NC,2.5,1,-21.5);
+ let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+ for(let i=0;i<90;i++){const side=i%4,t=rnd();let x,z;if(side===0){x=-40+t*2500;z=30-rnd()*120}else if(side===1){x=2520+rnd()*120;z=90+t*1790}else if(side===2){x=-40+t*2500;z=1940+rnd()*120}else{x=-100-rnd()*120;z=90+t*1790}
+  const tr=new THREE.Mesh(new THREE.ConeGeometry(9+rnd()*5,26+rnd()*14,8),M(0x4f7f3f));tr.position.set(x,18,z);scene3.add(tr);box(x,3,z,2,6,2,0x5b4630)}
+ for(let i=0;i<26;i++){const t=rnd(),hh=40+rnd()*110;box(-60+t*2600,hh/2,-260-rnd()*200,60+rnd()*60,hh,50,[0xcfd3d8,0xe5e1d8,0xb9c2cc][i%3])}
+}
+function ribbonStriped(d,w,hgt,off){const p=P(d),L=p.getTotalLength(),pos=[],col=[];const R=new THREE.Color(0xd8262e),W=new THREE.Color(0xffffff);let prev=null;
+ for(let s=0;s<=L;s+=3){const q=p.getPointAtLength(s),a=ptAng(p,s,L),nx=-Math.sin(a),ny=Math.cos(a);const v=[q.x+nx*(off-w/2),q.y+ny*(off-w/2),q.x+nx*(off+w/2),q.y+ny*(off+w/2)];
+  if(prev){const c=Math.floor(s/6)%2?R:W;const quad=[[prev[0],prev[1]],[prev[2],prev[3]],[v[0],v[1]],[prev[2],prev[3]],[v[2],v[3]],[v[0],v[1]]];for(const [x,z] of quad){pos.push(x,hgt,z);col.push(c.r,c.g,c.b)}}prev=v}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
+ scene3.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})))}
+
+let chaseCar=null,curWalker=null;const SIG=[];
+function setSignal(c){if(!SIG.length)return;const on={green:0x2ee67a,yellow:0xffc21a,red:0xff2a2a},off=[0x1d3a26,0x3a3420,0x3a1d1d];['green','yellow','red'].forEach((k,i)=>SIG[i].material.color.set(k===c?on[k]:off[i]))}
+function setView(v){view=v}
+
+/* scoring */
+function mark(si,v){const o={none:0,ok:1,warn:2,stop:3};if(o[v]>o[st.res[si]])st.res[si]=v;drawMini()}
+function apply(id,si){const it=I[id];const ev={si,id,n:it.n,r:it.r,pts:0,note:''};
+ if(it.p==='stop'){ev.stop=1;mark(si,'stop');if(!st.stop){st.stop=it.n;st.stopAt=si}}
+ else if(it.sp){st.cnt[id]=(st.cnt[id]||0)+1;const c=st.cnt[id];
+  if(c===1&&id!=='daryoku'){ev.note='特別減点：1回目は保留（同じミス2回目で加算）';st.pend.push(id);mark(si,'warn')}
+  else{ev.pts=c===2?it.p*2:it.p;if(id==='daryoku'&&c===1)ev.pts=it.p;ev.note=c===2?'特別減点：2回目のため1回目にさかのぼって加算':'';st.pend=st.pend.filter(x=>x!==id);st.total+=ev.pts;mark(si,'warn')}}
+ else{ev.pts=it.p;st.total+=it.p;mark(si,'warn')}
+ st.log.push(ev);if(st.total>30&&!st.stop){st.stop='減点超過（減点30点超）';st.stopAt=si;mark(si,'stop')}
+ upd();return ev}
+function upd(){const p=Math.max(0,100-st.total);$('#ptsv').textContent=p;const b=$('#mbar');b.style.width=p+'%';b.style.background=p>=80?'#4fd18b':p>=70?'#ffb057':'#ff6b72';
+ $('#pend').textContent=st.pend.length?'保留 / Ditunda：'+st.pend.map(x=>I[x].n.replace('不履行','')).join('・'):''}
+function drawMini(){if(!st)return;const col={none:'#b9aeb5',ok:'#137a43',warn:'#d97a00',stop:'#c4202b'};$('#mcp').innerHTML=S.map(([n,x,y],i)=>`<circle cx="${x}" cy="${y}" r="40" fill="${col[st.res[i]]}"/>`).join('')}
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const panel=$('#panel');
+function showPanel(h){panel.innerHTML=h;panel.classList.remove('hide');panel.scrollTop=0;$('#game').classList.add('asking')}
+const hidePanel=()=>{panel.classList.add('hide');$('#game').classList.remove('asking')};
+const L2=(jp,id,cls='')=>`<span class="${cls}">${esc(jp)}</span>${id?`<span class="id">${esc(id)}</span>`:''}`;
+const DONE={};
+async function ask(si,text,opts,sit){st.si=si;chk();
+ if(st.only!=null){if(si<st.only){const okO=opts.find(x=>x.ok);if(okO.act)await okO.act();head.ty=0;head.tp=0;return}
+  if(si>st.only)throw DONE;
+  if(st.skipping){st.skipping=false;G=st.G0;$('#moving').classList.add('hide');await wait(300);speak(lastSay)}}
+ showPanel(`<div class="stage">${si}. ${esc(S[si][0])}<span class="id">${esc(T(S[si][0]))}</span></div>${lastSay?`<div class="sayp"><span class="who">試験官の指示 / Instruksi penguji<button type="button" id="relisten">もう一度聞く / Dengar lagi</button></span>${bi(lastSay)}</div>`:''}${sit?`<div class="rule">${bi(sit)}</div>`:''}<div class="qtxt">${bi(text)}</div><div class="opts">${shuffle(opts.map((o,i)=>[o,i])).map(([o,i])=>`<button class="opt" data-i="${i}">${bi(o.t)}</button>`).join('')}</div>`);
+ const rl=$('#relisten');if(rl)rl.onclick=()=>{const v=voiceOn;voiceOn=true;speak(lastSay);voiceOn=v};
+ const timed=st.mode==='exam';let tmr=null;
+ if(timed){const tw=document.createElement('div');tw.className='timer';tw.innerHTML='<b id="tsec">5.0</b><i><s id="tbar"></s></i>';panel.insertBefore(tw,panel.querySelector('.qtxt'))}
+ const o=await new Promise((res,rej)=>{panel.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{clearInterval(tmr);res(opts[+b.dataset.i])});st.rej=rej;
+  if(timed){const T0=performance.now(),LIM=5000;tmr=setInterval(()=>{const left=Math.max(0,LIM-(performance.now()-T0));const ts=$('#tsec'),tb=$('#tbar');if(ts)ts.textContent=(left/1000).toFixed(1);if(tb)tb.style.width=(left/LIM*100)+'%';
+   if(left<=0){clearInterval(tmr);const wr=opts.find(x=>!x.ok);tag('時間切れ','#c4202b',1500);res(Object.assign({},wr,{timeout:true}))}},50)}});
+ hidePanel();if(o.act)await o.act();head.ty=0;head.tp=0;
+ let h;const okO=opts.find(x=>x.ok);
+ if(o.ok){mark(si,'ok');h=`<div class="fbh">${L2('○ 減点なし','Tidak ada pengurangan','okk')}</div><p>${bi(o.e)}</p>`}
+ else{const ev=apply(o.d,si);ev.e=o.e;ev.c=o.c;if(o.timeout){ev.note=(ev.note?ev.note+' / ':'')+'時間切れ（5秒以内に操作できなかった）';ev.n='時間切れ → '+ev.n}
+  const head2=ev.stop?L2('試験中止：'+ev.n,'Ujian dihentikan: '+idOf(ev.n),'stopk'):ev.pts?L2(`−${ev.pts}点：${ev.n}`,`−${ev.pts} poin: ${idOf(ev.n)}`,'wk'):L2('減点保留：'+ev.n,'Ditunda: '+idOf(ev.n),'wk');
+  h=`<div class="fbh">${head2}</div><p>${bi(o.e)}</p><p class="rule">採点基準 / Kriteria：${bi(ev.r)}${ev.note?bi(ev.note):''}</p>${o.c?`<span class="case">自社データ / Data perusahaan：${bi(o.c)}</span>`:''}<p style="margin-top:8px"><b class="okk">正しくは / Yang benar：</b>${bi(okO.t)}</p>`}
+ const end=st.stop&&st.mode==='exam';
+ if(end){spd(0);blink(null);flash();h+=`<div class="fbh" style="margin-top:8px">${L2('試験官が補助ブレーキを踏みました。ここで試験終了です。','Penguji menginjak rem bantu. Ujian berakhir di sini.','stopk')}</div>`}
+ if(timed&&!end){const last=st.log[st.log.length-1];h=o.ok?`<div class="fbh">${L2('○ 減点なし','Tidak ada pengurangan','okk')}</div>`:`<div class="fbh">${o.timeout?L2('時間切れ','Waktu habis','stopk'):''}${L2(last.stop?'中止：'+last.n:last.pts?`−${last.pts}点：${last.n}`:'減点保留：'+last.n,'','wk')}</div><p class="rule">${bi('解説は結果画面で確認できます。')}</p>`}
+ showPanel(h+`<div class="row"><button class="btn" id="cont">${end?'結果を見る<span class="id">Lihat hasil</span>':'続ける<span class="id">Lanjut</span>'}</button></div>`);
+ await new Promise((res,rej)=>{let t;const go=()=>{clearTimeout(t);res()};$('#cont').onclick=go;st.rej=rej;if(timed&&!end)t=setTimeout(go,1600);else if(o.ok)t=setTimeout(go,4200/G)});
+ hidePanel();if(end)throw STOP}
+
+/* scenario */
+async function scenario(){
+ const pick=a=>a[Math.random()*a.length|0];const HL=20;setSignal('green');
+ setView('walker');head.ty=35;icon('eng',false);beltVis(false);head.tp=0;setPose(366,286,0);cam.x=372;cam.y=286;gear('P');icon('belt',false);icon('hb',true);icon('win',false);blink(null);spd(0);
+ const walker=document.createElementNS(NS,'circle');walker.setAttribute('r',4);walker.setAttribute('fill','#2a5bd7');walker.setAttribute('stroke','#fff');$('#others').appendChild(walker);
+ const w3=mk3Walker();curWalker=w3;if(w3){w3.position.set(345,0,262);w3.rotation.y=0}const W={set(x,y){walker.setAttribute('cx',x);walker.setAttribute('cy',y);if(w3)walk3(w3,x,y)}};W.set(345,262);
+ const walk=async(d,lookFirst,lookLate)=>{head.ty=0;await moveO({set:(x,y)=>W.set(x,y)},d,{v0:6});if(w3)w3.rotation.y=Math.PI/2;await wait(500);if(lookFirst){head.ty=-75;tag('目視：後方','#b07a00',1700);await wait(1800);head.ty=0;await wait(500)}await openDoor();if(lookLate){head.ty=-75;tag('目視：後方（開けた後）','#b07a00',1700);await wait(1800);head.ty=0;await wait(400)}await getIn();walker.remove();if(w3)scene3.remove(w3);curWalker=null;setView('driver')};
+ say(pick(['それでは試験を始めます。乗車してください。','では、試験を始めます。車に乗ってください。','準備ができたら、乗車してください。']));
+ await ask(0,'車に乗るとき、どうする？',[
+  {t:'車の前後を回って周りを確認し、後方を目視してからドアを開けて乗る',ok:1,e:'乗車前の周囲確認と、ドアを開ける前の後方目視が基本。試験はここから採点されています。',act:()=>walk('M345 262H410V306H378',1,0)},
+  {t:'すぐ運転席のドアを開けて乗る',d:'fukaku',e:'ドアを開ける前の後方確認がない。自転車などがぶつかる危険があり安全不確認になります。',act:()=>walk('M345 262L352 306H378',0,0)},
+  {t:'ドアを開けてから後ろを振り返る',d:'fukaku',e:'確認は「開ける前」。開けてからでは遅いと判断されます。',act:()=>walk('M345 262H410V306H378',0,1)}]);
+ await ask(0,'乗車しました。発進までの手順は？',[
+  {t:'シート調節 → ミラー調節 → シートベルト → ブレーキを踏んでエンジン始動',ok:1,e:'この順番をルーティンに。体に合ったシートでないとミラーも正しく合わせられません。',act:async()=>{await seatAdj();await mirAdj();await beltOn();await engineOn()}},
+  {t:'シートとミラーを合わせてエンジン始動。シートベルトは走り出してから締める',d:'belt',c:'受験者Dで発生',e:'ベルトは特別減点ではないので1回で即10点。発進前に必ず着用。',act:async()=>{await seatAdj();await mirAdj();await engineOn();icon('belt','bad');tag('ベルト未着用','#c4202b',1400);await wait(1000)}},
+  {t:'シートはそのまま。ハンドルは片手で軽く持つ',d:'shisei',e:'シート調節不足や片手ハンドルは運転姿勢不良です。',act:async()=>{await beltOn();await engineOn();tag('シートが合わず前が見えにくい','#c4202b',1600);await wait(1200);tag('片手ハンドル','#c4202b',1300);await wait(1000)}}]);
+ setView('driver');await fixPosture();
+ say('準備ができたら発進してください。外周を進みます。');
+ const start='M366 286C410 286 430 289.5 480 289.5H560';
+ await ask(1,'発進します。どう確認する？',[
+  {t:'右ウインカー → ミラー → 右後方を首を振って目視 → 発進',ok:1,e:'合図が先、発進直前に右後方の直接目視。理想は「左後方目視→左ミラー→ルームミラー→右ミラー→右後方目視」の5点確認。',act:async()=>{blink('R');await wait(400);await look([[-150,'左後方']]);await mirror(['左ミラー','ルームミラー','右ミラー']);await look([[150,'右後方']]);tag('ブレーキを踏んだままシフトをDへ','#4a4048',1300);await wait(900);gear('D');icon('hb',false);await drive(start,{v0:3,v1:20})}},
+  {t:'右ウインカー → ミラーを全部見て発進',d:'fukaku',e:'ミラーだけでは死角が見えない。首を振る右後方の目視がないと安全不確認10点。',act:async()=>{blink('R');await mirror(['ルームミラー','右ミラー']);tag('ブレーキを踏んだままシフトをDへ','#4a4048',1300);await wait(900);gear('D');icon('hb',false);await drive(start,{v0:3,v1:20})}},
+  {t:'右後方を目視してすぐ発進（ウインカーは出さない）',d:'aiH',e:'路端からの発進は合図が必要。発進合図不履行（特別減点）。',act:async()=>{await look([[150,'右後方']]);tag('ブレーキを踏んだままシフトをDへ','#4a4048',1300);await wait(900);gear('D');icon('hb',false);await drive(start,{v0:3,v1:20})}}]);
+ if($('#i-belt').classList.contains('bad')){icon('belt',true);beltVis(true)}
+ await ask(1,'外周の道路に入りました。右ウインカーはどうする？',[
+  {t:'進路に入ったらすぐに戻す',ok:1,e:'合図は「出す・続ける・戻す」までがセット。',act:async()=>{blink(null);gear('D');await drive('M560 289.5H700',{v0:20,v1:25})}},
+  {t:'次の交差点まで出したままにする',d:'aiH',e:'戻し忘れは発進合図不履行（特別減点）。',act:async()=>{if(!blinkDir)blink('R');gear('D');await drive('M560 289.5H700',{v0:20,v1:25});tag('ウインカー戻し忘れ','#c4202b');await wait(500);blink(null)}},
+  {t:'自動で消えるので気にしない',d:'aiH',e:'ハンドルの戻しが小さいと消えない。自分で確認しないと戻し忘れになります。',act:async()=>{if(!blinkDir)blink('R');gear('D');await drive('M560 289.5H700',{v0:20,v1:25});tag('消えていない！','#c4202b');await wait(500);blink(null)}}]);
+ const SPD=pick([40,50]);
+ say(pick([`この先の直線は、${SPD}キロまで出してください。`,`直線では${SPD}キロまで加速してください。`,`次の直線、${SPD}キロでお願いします。`]));
+ const sp=t=>async()=>{gear('D');await drive('M700 289.5H1800',{vf:u=>u<.45?25+(t-25)*(u/.45):t});tag(t+'km/h',t===SPD?'#137a43':'#c4202b',1200)};
+ await ask(2,'どう走る？',[
+  {t:`ためらわず${SPD}km/hまで加速して維持する`,ok:1,e:'「流れに乗れる」ことを見せる区間。指示速度より5km/h以上遅いと減点。',act:sp(SPD)},
+  {t:`安全のため${SPD-10}km/hくらいで走る`,d:'kadai',c:'受験者A・E（複数名）で発生',e:`慎重すぎても減点。${SPD-10}km/h台は課題速度（指定区間）10点。`,act:sp(SPD-10)},
+  {t:`少し余裕を持って${SPD+5}km/hまで出す`,d:'choka',e:`指示速度を超えると速度超過20点。メーターで${SPD}を確認。`,act:sp(SPD+5)}]);
+ say(pick(['次の信号を右折してください。','次の信号交差点を右です。','信号のある交差点を、右に曲がってください。']));
+ await ask(3,'右折の準備は？',[
+  {t:'早めに右合図 → 右後方を目視 → 中央寄りへ寄せ、30m手前までに寄せ終える',ok:1,e:'右左折の合図は交差点の30m手前。寄せもそこまでに完了させます。',act:async()=>{blink('R');await look([[150,'右後方']]);gear('D');await drive('M1800 289.5C1880 289.5 1900 296 1980 296H2110',{v0:45,v1:14})}},
+  {t:'交差点の直前で合図を出して曲がる',d:'aiU',e:'合図の時機が遅い＝右左折合図不履行（特別減点）。',act:async()=>{gear('D');await drive('M1800 289.5H2075',{v0:45,v1:16});blink('R');tag('合図が遅い','#c4202b');await drive('M2075 289.5C2095 289.5 2100 296 2110 296',{v0:16,v1:14})}},
+  {t:'曲がる直前に、いったん左にふくらんでから右に曲がる',d:'kousaH',e:'直前の逆振りは進路変更違反（交差点）。母国のクセが出やすいポイント。',act:async()=>{blink('R');gear('D');await drive('M1800 289.5H2025C2065 289.5 2075 283 2092 283C2104 283 2106 296 2110 296',{v0:45,v1:14});tag('左にふくらんだ','#c4202b')}}]);
+ if(Math.random()<.4){setSignal('yellow');await wait(800);setSignal('red');
+  await ask(3,'信号が赤に変わった。',[
+   {t:'停止線の手前で止まり、青になるのを待つ',ok:1,e:'赤信号では停止線の手前で止まる。右折の合図は出したまま待ちます。',act:async()=>{await drive('M2110 296H2200',{to:2172-HL-2-2110,v0:14,v1:0});await wait(1200);setSignal('green');tag('青信号','#137a43',1000);await wait(600)}},
+   {t:'停止線を少し越えたところで止まる',d:'shingo',e:'赤信号で停止線を越えると信号無視＝中止。',act:async()=>{await drive('M2110 296H2200',{to:2172-HL+7-2110,v0:14,v1:0});flash();tag('停止線を越えた','#c4202b');await wait(1000);setSignal('green')}},
+   {t:'止まりきれないと思い、そのまま交差点に入る',d:'shingo',e:'赤信号で交差点に入るのは信号無視＝中止。',act:async()=>{await drive('M2110 296H2200',{to:82,v0:14,v1:4});flash();tag('赤信号で進入','#c4202b');await wait(800);setSignal('green')}}]);
+ }
+ await drive('M2110 296H2192',{from:Math.max(0,Math.min(81.9,pose.x-2110)),v0:pose.x>2115?5:14,v1:0});
+ if(Math.random()<.65){
+ const oc=other('#3a6fd8',2340,310.5,180);
+ say('');
+ await ask(3,'交差点の中で右折待ち。対向から直進車が来た。',[
+  {t:'直進車が通り過ぎるまで待ってから右折する',ok:1,e:'右折時は直進車が優先。',act:()=>moveO(oc,'M2340 310.5H1900',{v0:30})},
+  {t:'まだ遠いので、先に曲がってしまう',d:'yusen',e:'直進車にブレーキを踏ませた＝優先判断不良10点。妨害になれば中止。',act:async()=>{await moveO(oc,'M2340 310.5H1900',{v0:30,v1:0,to:85});tag('対向車が急ブレーキ！','#c4202b',1300,2255,290);await wait(900);await moveO(oc,'M2255 310.5H1900',{v0:5,v1:30})}}]);
+ clearOthers();
+ }
+ const turn='M2192 296Q2209 297 2210.5 325V480',TV=u=>u<.45?7:7+11*(u-.45)/.55;
+ await ask(3,'右折します。どう曲がる？',[
+  {t:'交差点の中心のすぐ内側を通り、曲がった先の左側の車線に入る',ok:1,e:'日本は左側通行。曲がった先でも必ず左側の車線へ。',act:async()=>{await look([[90,'右'],[160,'右後方']]);await drive(turn,{vf:TV});blink(null)}},
+  {t:'交差点の中心より先まで進み、大きく回って曲がる',d:'houhou',e:'中心の外側を通る大回りは右左折方法違反5点。',act:async()=>{await drive('M2192 296H2214Q2223 298 2217 318Q2210.5 330 2210.5 346V480',{vf:TV});blink(null);tag('大回り','#c4202b')}},
+  {t:'曲がった先の、近い方（手前側）の車線に入る',d:'migi',c:'★受験者A・Bが中止',e:'手前側は対向車線＝逆走（右側通行）で即中止。自社で最も多い中止原因です。',act:async()=>{await drive('M2192 296Q2190 302 2189.5 325V440',{vf:TV});blink(null);flash();tag('対向車線を逆走！','#c4202b',1600)}},
+  {t:'正しい通り方だが、速度を落とさずに曲がる',d:'jokou',e:'右左折時は徐行が義務。速いだけで徐行違反20点。',act:async()=>{await drive(turn,{v0:30,v1:30});blink(null);tag('30km/hで右折','#c4202b')}}]);
+ say(pick(['坂の途中、停止位置で止まってください。','坂の途中の停止位置で、いったん止まってください。','この坂の途中で停止してください。']));
+ await drive('M2210.5 480V640',{v0:20,v1:0});icon('hb',true);gear('D');
+ say(pick(['では、発進してください。','はい、発進してください。','では、坂道発進をしてください。']));
+ await ask(4,'坂道発進。どうする？（AT車）',[
+  {t:'ブレーキを踏んだままアクセルを少し踏み、車が前に出ようとする力を感じてからブレーキを離す（パーキングブレーキ併用も可）',ok:1,e:'荷台付きのトラックは重く、クリープだけでは支えきれずに下がることがある。後退を0.3m未満に抑えれば減点なし。',act:async()=>{tag('アクセルを少し踏む','#4a4048',1200);await wait(900);icon('hb',false);await drive('M2210.5 640V760',{v0:3,v1:15})}},
+  {t:'ブレーキを離してから、クリープで進むのを待ってアクセルを踏む',d:'gyakuM',c:'最多の不合格要因（受験者C・D・F・H）',e:'重いトラックはクリープだけでは坂で止まりきれず下がる。0.5m以上で20点、1m以上で中止。',act:async()=>{icon('hb',false);await drive('M2210.5 600V640',{from:40,to:35.5,v0:4,v1:4});flash('#d97a00');tag('後ろに約0.7m下がった','#c4202b',1400);await wait(500);await drive('M2210.5 640V760',{v0:3,v1:15})}},
+  {t:'下がらないようにアクセルを強く踏んで一気に発進',d:'amura',e:'急発進はアクセルむら5点。荷物があれば荷崩れの原因にも。',act:async()=>{icon('hb',false);tag('急発進','#c4202b');await drive('M2210.5 640V760',{v0:28,v1:18})}}]);
+
+ await ask(4,'坂の頂上にさしかかった。先が見えない。',[
+  {t:'すぐ止まれる速度（徐行）で越える',ok:1,e:'坂の頂上付近は徐行場所。',act:()=>drive('M2210.5 760V860',{v0:8,v1:8})},
+  {t:'上った勢いのまま越える',d:'jokou',e:'頂上付近で徐行しないと徐行違反20点。',act:async()=>{await drive('M2210.5 760V860',{v0:25,v1:25});tag('25km/hで通過','#c4202b')}}]);
+ await ask(4,'下り坂です。',[
+  {t:'排気ブレーキを使い、フットブレーキで速度を調整する（必要ならシフトを2やLに）',ok:1,e:'トラックの下り坂は排気ブレーキ＋フットブレーキ。フットブレーキだけに頼らない。',act:async()=>{tag('排気ブレーキ','#137a43',1200);await drive('M2210.5 860V940',{v0:10,v1:12})}},
+  {t:'シフトをNにして惰性で下る',d:'daryoku',e:'下り坂の惰性走行は1回目から惰力走行5点。ATでもNで下るのは危険。',act:async()=>{gear('N');tag('Nで惰性走行','#c4202b');await drive('M2210.5 860V940',{v0:12,v1:24});gear('D')}}]);
+
+ say(pick(['この先、踏切です。','踏切がありますので、気をつけてください。','この先の踏切を渡ります。']));
+ const PF='M2210.5 940V1150';
+ await ask(5,'踏切の手前。どこで止まる？',[
+  {t:'停止線の直前（線の手前0〜2m）で完全に止まる',ok:1,e:'許される停止位置は「直前〜概ね2m手前」だけ。',act:()=>drive(PF,{to:47,v0:12,v1:0})},
+  {t:'停止線を少し越えたところで止まる',d:'fumikiri',c:'受験者Aで発生',e:'線を越えての停止は踏切不停止等＝中止。',act:async()=>{await drive(PF,{to:57,v0:12,v1:0});flash();tag('停止線オーバー','#c4202b')}},
+  {t:'停止線の3mほど手前で止まり、そのまま踏切に入る',d:'fumikiri',e:'2m以上手前で止まり、止まり直さずに進むと踏切不停止等＝中止。',act:async()=>{await drive(PF,{to:30,v0:12,v1:0});tag('3m手前で停止','#d97a00');await wait(500);await drive(PF,{from:30,to:64,v0:3,v1:6});flash();tag('止まり直さず進入','#c4202b')}}]);
+ await ask(5,'止まりました。次は？',[
+  {t:'窓を開けて、左右を首を振って目視し、耳でも確認する',ok:1,e:'窓開け＋左右の直接目視が採点ポイント。',act:async()=>{icon('win',true);tag('窓を開ける','#4a4048',600);await wait(450);await look([[-90,'左'],[90,'右']]);tag('音も確認','#137a43',700);await wait(400)}},
+  {t:'窓は閉めたまま左右を見る',d:'fukaku',e:'音の確認がないと安全不確認10点。',act:async()=>{await look([[-90,'左'],[90,'右']]);tag('窓が閉まったまま','#c4202b');await wait(500)}}]);
+ await ask(5,'踏切を渡ります。どう渡る？',[
+  {t:'踏切の先に荷台まで入る余地があるのを確かめ、Dのまま一定の速度で渡りきる',ok:1,e:'踏切の中では止まらない。トラックは車長が長いので、渡った先に車体全部が入る余地を先に確認します。',act:()=>drive(PF,{from:47,to:210,v0:3,v1:12})},
+  {t:'線路の上で、もう一度左右を確認するため止まる',d:'anzenS',e:'踏切の中で止まるのは危険＝安全進行違反10点。確認は手前の停止線で済ませます。',act:async()=>{await drive(PF,{from:47,to:95,v0:3,v1:0});await look([[-90,'左'],[90,'右']]);tag('踏切の中で停止','#c4202b');await drive(PF,{from:95,to:210,v0:3,v1:12})}}]);
+
+ icon('win',false);gear('D');
+ say(pick(['突き当たりを右折してください。','突き当たりを右です。','次の角を右に曲がってください。']));
+ blink('R');await look([[150,'右後方']]);await drive('M2210.5 1150V1360',{v0:15,v1:7});await look([[-55,'左'],[55,'右']]);await drive('M2210.5 1360V1370Q2210.5 1410.5 2170 1410.5H1900',{vf:u=>u<.35?7:7+11*(u-.35)/.65});blink(null);
+ say(pick(['次を左折して、S字に入ってください。','左折して、S字コースに入ってください。','次を左、S字です。']));
+ await ask(6,'S字の入口の手前でどうする？',[
+  {t:'左合図を出し、入口の30m手前までに左端へ寄せ（1m未満）、そのまま左折して入る',ok:1,e:'狭路コースへの「構え」も採点されています。',act:async()=>{blink('L');await look([[-150,'左後方']]);gear('D');await drive('M1900 1410.5C1820 1410.5 1800 1416 1730 1416Q1700 1416 1700 1446',{v0:15,v1:8});blink(null)}},
+  {t:'左合図を出し、入口の直前で右にふくらんでから左に入る',d:'kyoro',c:'受験者Cの「左寄せ過大」と同じクセ',e:'入口直前の右振りは進路変更違反（狭路）5点。',act:async()=>{blink('L');gear('D');await drive('M1900 1410.5H1780C1752 1410.5 1745 1401 1725 1401Q1700 1403 1700 1446',{v0:15,v1:8});blink(null);tag('右にふくらんだ','#c4202b')}}]);
+ const Sd='M1700 1446V1470C1700 1530 1610 1520 1610 1580C1610 1640 1700 1630 1700 1690V1698';
+ await ask(6,'S字の中を走ります。内輪差が心配。',[
+  {t:'速度を十分に落とし、前輪を外側寄りに通して後輪のスペースを確保する',ok:1,e:'トラックは内輪差が大きい。ゆっくり・外側寄りで、左ミラーで後輪の位置を確かめながら通る。',act:()=>drive(Sd,{v0:8,v1:8})},
+  {t:'内側ぎりぎりを通る',d:'datsuS',e:'後輪が縁石に触れると脱輪（小）5点。',act:()=>drive(Sd,{v0:8,v1:8,lat:u=>15.5*Math.sin(u*Math.PI*2.2),edge:14.5})},
+  {t:'後輪が縁石に当たった気がしたが、止まらずに進む',d:'datsuL',c:'★受験者A・D・Hで脱輪が発生',e:'乗ったまま1.5m以上進むと脱輪大＝中止。気付いてすぐ止まれば20点で済み、試験は続けられます。',act:()=>drive(Sd,{v0:8,v1:8,lat:u=>u>.15&&u<.7?17.5:u<=.15?u/.15*17.5:17.5*(1-(u-.7)/.3),edge:16,edgeTag:'縁石に乗り上げたまま進行！'})}]);
+ const CA='M1700 1698Q1700 1720 1678 1720H1572',CB='M1572 1720Q1550 1720 1550 1698V1632Q1550 1610 1528 1610H1422Q1400 1610 1400 1588V1480';
+ await ask(6,'クランクで、このままでは曲がりきれない。',[
+  {t:'一度止まって、1回切り返して曲がる',ok:1,e:'狭路コース内の切り返しは1回目は減点なし。止まる勇気が大事。',act:async()=>{await drive(CA,{to:9,v0:6,v1:0});gear('R');tag('切り返し1回（減点なし）','#137a43',1200);await drive(CA,{from:9,to:0,v0:3,v1:0});gear('D');await drive(CA,{v0:3,v1:8});await drive(CB,{v0:8,v1:8})}},
+  {t:'切り返したくないので、縁石に少し乗りながら進む',d:'datsuL',e:'乗り上げたまま進むと脱輪大＝中止。',act:async()=>{await drive(CA,{v0:6,v1:6,lat:u=>u<.4?-17:0,edge:15.5,edgeTag:'縁石に乗ったまま進行！'});await drive(CB,{v0:8,v1:8})}},
+  {t:'何度も切り返して少しずつ曲がる',d:'tsuka',e:'切り返し4回で通過不能＝中止。',act:async()=>{for(let k=1;k<=4;k++){await drive(CA,{to:8,v0:4,v1:0});gear('R');tag('切り返し'+k+'回目',k<4?'#d97a00':'#c4202b',900);await drive(CA,{from:8,to:0,v0:3,v1:0});gear('D')}flash();tag('通過不能','#c4202b');await drive(CA,{v0:4,v1:8});await drive(CB,{v0:8,v1:8})}}]);
+ say(pick(['コースを出たら左折してください。','クランクを出たら左です。','出口を左に出てください。']));
+ const EX='M1400 1480V1430Q1400 1410.5 1380 1410.5H1000';
+ await ask(6,'クランクの出口です。どう出る？',[
+  {t:'出口の手前で左合図 → 停止線で一時停止 → 左右を首を振って確認 → 左折',ok:1,e:'狭路コースの出口は停止線で一時停止。左右の安全を確かめてから、ゆっくり左折します。',act:async()=>{blink('L');await drive(EX,{to:26,v0:8,v1:0});tag('一時停止','#137a43');await wait(600);await look([[-90,'左'],[90,'右'],[-90,'左']]);await drive(EX,{from:26,to:75,v0:3,v1:7});blink(null);gear('D');await drive(EX,{from:75,v0:7,v1:18})}},
+  {t:'左合図を出し、止まらずに左右を見ながらゆっくり左折する',d:'ittei',e:'出口の停止線で止まらないと指定場所不停止＝中止。徐行では足りません。',act:async()=>{blink('L');await drive(EX,{to:22,v0:8,v1:5});await drive(EX,{from:22,to:40,v0:5,v1:5});flash();tag('停止線で止まっていない','#c4202b');await drive(EX,{from:45,to:75,v0:5,v1:7});blink(null);gear('D');await drive(EX,{from:75,v0:7,v1:18})}},
+  {t:'停止線で一時停止して左右を確認し、道路に出てから左合図を出す',d:'aiU',e:'合図の時機が遅い＝右左折合図不履行（特別減点）。合図は出口の手前で。',act:async()=>{await drive(EX,{to:26,v0:8,v1:0});await wait(500);await look([[-90,'左'],[90,'右']]);await drive(EX,{from:26,to:62,v0:3,v1:7});blink('L');tag('合図が遅い','#c4202b');await drive(EX,{from:62,to:85,v0:7,v1:9});blink(null);gear('D');await drive(EX,{from:85,v0:9,v1:18})}}]);
+ say(pick(['この先の「止まれ」で止まってください。','「止まれ」の標識があります。','この先、一時停止があります。']));
+ const P7='M1000 1410.5H600';
+ await ask(7,'一時停止。どう止まる？',[
+  {t:'停止線の直前（バンパーが線にかからない位置）で、タイヤが完全に止まるまで止まる',ok:1,e:'正解は「線の直前0〜2m」で「完全停止」。',act:async()=>{await drive(P7,{to:53,v0:20,v1:0});tag('完全停止','#137a43');await wait(600)}},
+  {t:'停止線の真上で止まる',d:'ittei',c:'★受験者Eが中止',e:'車体の一部が線を越えての停止は一時不停止＝中止。',act:async()=>{await drive(P7,{to:62,v0:20,v1:0});flash();tag('停止線の真上','#c4202b')}},
+  {t:'しっかり減速し、ほぼ止まったらすぐ発進する',d:'ittei',c:'★受験者Cが中止',e:'タイヤが完全に止まっていないと一時不停止＝中止。',act:async()=>{await drive(P7,{to:53,v0:20,v1:3});await drive(P7,{from:53,to:72,v0:3,v1:8});flash();tag('完全に止まっていない','#c4202b')}},
+  {t:'停止線の3m手前で止まり、そのあと線の直前で止まり直す',d:'teishiF',e:'2m以上手前の停止は停止位置不適5点。止まり直さなければ中止。',act:async()=>{await drive(P7,{to:35,v0:20,v1:0});tag('3m手前','#d97a00');await wait(500);await drive(P7,{from:35,to:53,v0:3,v1:0})}}]);
+ const XCAR=Math.random()<.6,xc=XCAR?other('#3aa676',910.5,1150,90):null,XP='M910.5 1150V1375Q910.5 1389.5 926 1389.5H1120';
+ await ask(7,'止まりました。左の道から車が来るかもしれない。',[
+  {t:'左右を首を振って確認し、来た車が通り過ぎるまで待つ',ok:1,e:'一時停止の後は交差道路の車が優先。',act:async()=>{await look([[90,'右'],[-90,'左']]);if(xc)await moveO(xc,XP,{v0:22});else{tag('車は来ていない','#137a43',1200);await wait(700)}}},
+  {t:'右だけ確認して発進する',d:'fukaku',e:'左右両方の目視がないと安全不確認10点。',act:async()=>{await look([[-90,'左']]);if(xc)await moveO(xc,XP,{v0:22})}},
+  ...(XCAR?[{t:'車が来ていたが、相手が止まってくれそうなので出る',d:'yusen',e:'相手に減速させた＝優先判断不良10点。',act:async()=>{await look([[90,'右'],[-90,'左']]);await moveO(xc,XP,{v0:22,v1:0,to:190});tag('相手が急ブレーキ！','#c4202b',1300,910,1360);await wait(700);await moveO(xc,'M910.5 1340V1375Q910.5 1389.5 926 1389.5H1120',{v0:5,v1:22})}}]:[{t:'車の音が聞こえないので、左右を見ずに発進する',d:'fukaku',e:'音だけで判断せず、首を振って左右を目視。確認しないと安全不確認10点。',act:async()=>{tag('左右を見ずに発進','#c4202b',1200);await wait(700)}}])]);
+ clearOthers();
+ gear('D');await drive('M947 1410.5H780',{v0:3,v1:12});
+ say(pick(['前方の駐車車両をよけて進んでください。','前に止まっている車をよけて進んでください。','障害物をよけて進んでください。']));
+ if(Math.random()<.6){
+ const on=other('#3a6fd8',250,1389.5,0);
+ await drive('M780 1410.5H712',{v0:12,v1:2});
+ await ask(8,'よけようとしたら、対向車が来ている。',[
+  {t:'障害物の手前で止まり、対向車が通り過ぎるのを待つ',ok:1,e:'自分の側に障害物があるときは対向車が優先。',act:async()=>{await drive('M712 1410.5H700',{v0:2,v1:0});await moveO(on,'M250 1389.5H1100',{v0:30})}},
+  {t:'対向車にブレーキを踏ませて先に通る',d:'yusen',e:'優先判断不良10点。ぶつかりそうなら中止。',act:async()=>{await moveO(on,'M250 1389.5H1100',{v0:30,v1:0,to:320});tag('対向車が急ブレーキ！','#c4202b',1300,570,1372);await wait(800);await moveO(on,'M570 1389.5H1100',{v0:5,v1:30})}}]);
+ clearOthers();
+ } else await drive('M780 1410.5H700',{v0:12,v1:3});
+ const AV=y=>`M700 1410.5C682 1410.5 680 ${y} 664 ${y}H632C616 ${y} 612 1410.5 594 1410.5H540`;
+ await ask(8,'駐車車両をどうよける？',[
+  {t:'右合図 → 右後方を目視 → 1m以上あけて通過 → 左合図で戻り、合図を戻す',ok:1,e:'人が乗っているかもしれない車は「可動物」として1m以上あけます。',act:async()=>{blink('R');await look([[150,'右後方']]);await drive(AV(1397.5),{to:70,v0:3,v1:12});tag('間隔 約1m','#137a43',1200,650,1430);blink('L');await drive(AV(1397.5),{from:70,v0:12,v1:15});blink(null)}},
+  {t:'合図なしで、すっと右によける',d:'aiS',e:'進路変更の合図なしは進路変更合図不履行（特別減点）。',act:async()=>{await look([[150,'右後方']]);await drive(AV(1397.5),{v0:3,v1:15});tag('合図なし','#c4202b')}},
+  {t:'対向車線に入らないよう、駐車車両のすぐ横（50cm）を通る',d:'sokuho',e:'間隔が足りないと側方等間隔不保持20点。重い減点。',act:async()=>{blink('R');await look([[150,'右後方']]);await drive(AV(1401),{to:70,v0:3,v1:12});tag('間隔 約0.5m','#c4202b',1300,650,1430);blink('L');await drive(AV(1401),{from:70,v0:12,v1:15});blink(null)}},
+  {t:'よけたあと、そのまま右側の車線を走り続ける',d:'migi',e:'対向車線に出たまま走ると右側通行＝中止。',act:async()=>{blink('R');await look([[150,'右後方']]);await drive('M700 1410.5C682 1410.5 680 1389.5 664 1389.5H540',{v0:3,v1:15});blink(null);flash();tag('対向車線を走行！','#c4202b')}}]);
+ say(pick(['この先、横断歩道があります。','横断歩道に気をつけてください。','この先の横断歩道を通ります。']));
+ const P9='M540 1410.5H300';
+ if(Math.random()<.5){const pp=scene3?mkPerson(0xf2c14e,0x2b3a55):null;const pc=document.createElementNS(NS,'circle');pc.setAttribute('r',4);pc.setAttribute('fill','#d97a00');pc.setAttribute('stroke','#fff');$('#others').appendChild(pc);
+  const PS={set:(x,y)=>{pc.setAttribute('cx',x);pc.setAttribute('cy',y);if(pp)walk3(pp,x,y)}};if(pp)pp.position.set(425,0,1438);PS.set(425,1436);if(pp)pp.rotation.y=Math.PI/2;
+  const stopS=540-(452+HL),CW='M425 1436V1362';
+  await drive(P9,{to:stopS-40,v0:22,v1:10});
+  await ask(9,'横断歩道を、歩行者が渡ろうとしている。',[
+   {t:'横断歩道の手前で一時停止し、歩行者が渡り終えるのを待つ',ok:1,e:'渡ろうとしている歩行者がいたら、横断歩道の手前で必ず止まります。',act:async()=>{await drive(P9,{from:stopS-40,to:stopS,v0:10,v1:0});await moveO(PS,CW,{v0:5});await look([[-60,'左'],[60,'右']]);await drive(P9,{from:stopS,v0:3,v1:15})}},
+   {t:'歩行者が渡り始める前に、先に通過する',d:'hokousha',e:'渡ろうとしている歩行者がいるのに止まらないと、歩行者保護違反＝中止。',act:async()=>{await drive(P9,{from:stopS-40,to:150,v0:10,v1:15});flash();tag('歩行者の前を通過','#c4202b');await moveO(PS,CW,{v0:5});await drive(P9,{from:150,v0:15,v1:15})}},
+   {t:'徐行すれば良いので、ゆっくり歩行者の前を通る',d:'hokousha',e:'徐行では足りません。歩行者がいたら一時停止。止まらなければ中止。',act:async()=>{await drive(P9,{from:stopS-40,to:150,v0:8,v1:8});flash();tag('止まらずに通過','#c4202b');await moveO(PS,CW,{v0:5});await drive(P9,{from:150,v0:8,v1:15})}}]);
+  pc.remove();if(pp)scene3.remove(pp);
+ } else {
+ await ask(9,'横断歩道に近づいた。歩行者は見えない。',[
+  {t:'直前で止まれる速度まではっきり減速し、左右を首を振って確認して通る',ok:1,e:'2025年10月に追加された課題。減速をはっきり見せるのが有効。',act:async()=>{await drive(P9,{to:85,v0:22,v1:10});await look([[-60,'左'],[60,'右']]);await drive(P9,{from:85,v0:10,v1:15})}},
+  {t:'誰もいないので、そのままの速度で通る',d:'anzenS',e:'止まれる速度に落とさないと安全進行違反10点。',act:async()=>{await drive(P9,{v0:28,v1:28});tag('減速なし 28km/h','#c4202b')}},
+  {t:'減速はしたが、前だけ見て通る',d:'fukaku',e:'左右の確認動作がないと安全不確認10点。',act:async()=>{await drive(P9,{to:85,v0:22,v1:10});tag('左右を見ていない','#c4202b');await drive(P9,{from:85,v0:10,v1:15})}}]);
+ }
+ say(pick(['突き当たりを右折してください。','突き当たりを右です。','次の角を右に曲がってください。']));
+ blink('R');await look([[150,'右後方']]);await drive('M300 1410.5H252',{v0:15,v1:7});await look([[-55,'左'],[55,'右']]);await drive('M252 1410.5H240Q189.5 1410.5 189.5 1360V960',{vf:u=>u<.3?7:7+11*(u-.3)/.7});blink(null);
+ say(pick(['この先は見通しの悪い交差点です。','見通しの悪い交差点を直進します。','左右が見えにくい交差点があります。']));
+ const P10='M189.5 960V600';
+ await ask(10,'左右が見えない交差点に入ります。',[
+  {t:'すぐ止まれる速度（徐行）で進み、首を振って左右を確認する',ok:1,e:'見通しの悪い交差点は徐行場所。',act:async()=>{await drive(P10,{to:85,v0:20,v1:7});await look([[90,'右'],[-90,'左']]);await drive(P10,{from:85,to:170,v0:7,v1:7});await drive(P10,{from:170,v0:7,v1:20})}},
+  {t:'20km/hくらいまで落として進む',d:'jokou',e:'すぐ止まれる速度でなければ徐行違反20点。',act:async()=>{await drive(P10,{to:85,v0:20,v1:20});tag('20km/hで進入','#c4202b');await look([[90,'右'],[-90,'左']]);await drive(P10,{from:85,v0:20,v1:20})}},
+  {t:'カーブミラーだけ見て進む',d:'fukaku',e:'ミラーだけでは確認とみなされず、安全不確認10点。',act:async()=>{await drive(P10,{to:85,v0:20,v1:7});await mirror(['カーブミラーだけ']);await drive(P10,{from:85,v0:7,v1:20})}}]);
+ say(pick(['突き当たりを右折して、発着点に止めてください。','右に曲がって、発着点に停車してください。','突き当たりを右、発着点で止めてください。']));
+ blink('R');await look([[150,'右後方']]);await drive('M189.5 600V352',{v0:20,v1:7});await look([[-55,'左'],[55,'右']]);await drive('M189.5 352V340Q189.5 289.5 240 289.5H300',{v0:7,v1:10});blink(null);
+ const ST=(y,x)=>`M300 289.5C330 289.5 340 ${y} 360 ${y}H${x}`;
+ await ask(11,'発着点にどう止める？',[
+  {t:'左合図を出し、左端から30cm以内にまっすぐ寄せ、ポールの位置に止める',ok:1,e:'寄せ0.3m以内・平行・ポール±0.3mが目標。',act:async()=>{blink('L');await drive(ST(286,366),{v0:12,v1:0});blink(null);tag('寄せ約0.2m・ポール位置','#137a43',1300)}},
+  {t:'左合図を出し、左端から50cmくらい離して止める',d:'teisha',e:'0.3m以上離れると駐停車方法違反5点。',act:async()=>{blink('L');await drive(ST(289,366),{v0:12,v1:0});blink(null);tag('左端から約0.5m','#c4202b',1300)}},
+  {t:'左合図を出し、ポールを1mほど過ぎて止める',d:'teishiF',e:'ポールから0.3m以上ずれると停止位置不適5点。',act:async()=>{blink('L');await drive(ST(286,372),{v0:12,v1:0});blink(null);tag('ポールを約1m通過','#c4202b',1300)}}]);
+ say(pick(['お疲れさまでした。降車してください。','はい、お疲れさまでした。車から降りてください。','終わりです。降りてください。']));
+ await ask(11,'降りるまでの手順は？',[
+  {t:'パーキングブレーキ → シフトをP → エンジン停止 → ベルトを外す → 後方を目視してドアを少し開け、確認して降りる',ok:1,e:'最後まで採点されています。トラックは運転席が高いので、降りるときは足元にも注意。',act:async()=>{icon('hb',true);gear('P');icon('eng',false);tag('エンジン停止','#4a4048',600);await wait(450);icon('belt',false);beltVis(false);await look([[165,'右後方']]);tag('ドアを少し開けて確認','#137a43',900);await wait(600)}},
+  {t:'エンジンを切ったら、すぐドアを開けて降りる',d:'fukaku',c:'降車時の確認漏れは起きやすい',e:'降車時の後方目視なしは安全不確認10点。',act:async()=>{icon('hb',true);gear('P');icon('eng',false);tag('エンジン停止','#4a4048',600);await wait(450);icon('belt',false);beltVis(false);tag('すぐドアを開けた','#c4202b',1000);await wait(600)}},
+  {t:'シフトはDのままエンジンを切り、後方を目視して降りる',d:'chusha',e:'パーキングブレーキ・シフトP・エンジン停止の駐車措置が不十分＝駐車措置違反5点。',act:async()=>{tag('シフトがDのまま','#c4202b',900);await wait(450);icon('belt',false);beltVis(false);await look([[165,'右後方']])}}]);
+
+ say('試験を終了します。');await wait(600);
+}
+
+
+
+function start(mode,only=null){lastSay='';record(mode,only);if(st&&st.G0)G=st.G0;st={mode,only,G0:G,skipping:only>0,si:0,total:0,cnt:{},pend:[],log:[],res:S.map(()=>'none'),stop:null,stopAt:null,abort:false};
+ if(st.skipping){G=30;const mv=$('#moving');mv.innerHTML=`場面「${esc(S[only][0])}」へ移動中…<span class="id">Menuju adegan "${esc(T(S[only][0]))}"…</span>`;mv.classList.remove('hide')}else $('#moving').classList.add('hide');
+ $('#start').classList.add('hide');$('#result').classList.add('hide');$('#run').classList.remove('hide');if(innerWidth<=600)document.body.classList.add('running');hidePanel();clearOthers();$('#fx').innerHTML='';
+ if(!ren3&&!$('#game').classList.contains('flat'))init3();
+ upd();drawMini();$('#run').scrollIntoView({block:'start',behavior:'smooth'});
+ scenario().then(result,e=>{if(e===STOP||e===DONE)result();else if(e===ABORT){G=st.G0||G;$('#moving').classList.add('hide');document.body.classList.remove('running');$('#run').classList.add('hide');$('#start').classList.remove('hide');showWho();blink(null);st=null}else console.error(e)})}
+function result(){blink(null);G=st.G0||G;$('#moving').classList.add('hide');if(st.only!=null)return resultStage();document.body.classList.remove('running');if('speechSynthesis' in window)speechSynthesis.cancel();$('#run').classList.add('hide');const R=$('#result');R.classList.remove('hide');
+ const p=Math.max(0,100-st.total);const pass=!st.stop&&p>=70;
+ const v=st.stop?L2('不合格（試験中止）','TIDAK LULUS (ujian dihentikan)','stopk'):pass?L2('合格','LULUS','okk'):L2('不合格','TIDAK LULUS','stopk');
+ const sub=st.stop?`区間${st.stopAt}「${esc(S[st.stopAt][0])}」で <b>${esc(st.stop)}</b>${st.mode==='practice'?'（練習モードのため最後まで走行）':''}<span class="id">Bagian ${st.stopAt} "${esc(T(S[st.stopAt][0]))}": ${esc(T(st.stop)||'Pengurangan melebihi batas')}${st.mode==='practice'?' '+esc(T('（練習モードのため最後まで走行）')):''}</span>`:pass?bi('このまま本番でも落ち着いて。'):bi('減点の積み上げで70点を下回りました。');
+ const rows=st.log.map(e=>`<tr><td>${e.si}. ${bi(S[e.si][0])}</td><td>${bi(e.n)}${e.note?`<small style="color:var(--sub)">${bi(e.note)}</small>`:''}</td><td class="n ${e.stop?'stopk':'wk'}">${e.stop?'中止':e.pts?'−'+e.pts:'保留'}</td><td>${bi(e.e||'')}</td></tr>`).join('');
+ const weak=[...new Set(st.log.map(e=>e.id))];
+ R.innerHTML=`<div class="grid"><div><div style="color:var(--pink)">${st.mode==='exam'?'本番モード / Mode ujian':'練習モード / Mode latihan'}の結果</div><div class="big">${p}<span style="font-size:24px"> 点 / poin</span></div><div class="verdict">${v}</div><p style="margin-top:8px">${sub}</p>
+ <div class="modes"><button class="btn" id="again">もう一度走る<span class="id">Coba lagi</span></button><button class="btn ghost" id="home">モード選択へ<span class="id">Pilih mode</span></button></div></div>
+ <div class="box soft"><h3>次に練習すること<span class="id">Yang perlu dilatih berikutnya</span></h3>${weak.length?`<ul class="rules">${weak.map(id=>`<li><b class="${I[id].p==='stop'?'stopk':'wk'}">${esc(I[id].n)}</b>（${I[id].p==='stop'?'中止 / dihentikan':I[id].p+'点'}）<span class="id" style="font-weight:700">${esc(T(I[id].n))}</span><span style="font-weight:500">${bi(I[id].r)}</span></li>`).join('')}</ul>`:`<p class="okk">減点なしで完走しました。選択肢の並びは毎回変わるので、何度か繰り返して定着させましょう。<span class="id">Selesai tanpa pengurangan! Urutan pilihan berubah setiap kali, ulangi beberapa kali supaya terbiasa.</span></p>`}</div></div>
+ ${st.log.length?`<h3 style="margin-top:26px">減点の記録<span class="id">Catatan pengurangan</span></h3><table class="stack"><thead><tr><th>区間 / Bagian</th><th>減点細目 / Pelanggaran</th><th>点数 / Poin</th><th>解説 / Penjelasan</th></tr></thead><tbody>${rows}</tbody></table>`:''}`;
+ const m=st.mode;$('#again').onclick=()=>start(m);$('#home').onclick=()=>{R.classList.add('hide');$('#start').classList.remove('hide');showWho();scrollTo(0,0)};scrollTo(0,0)}
+function resultStage(){document.body.classList.remove('running');if('speechSynthesis' in window)speechSynthesis.cancel();$('#run').classList.add('hide');const R=$('#result');R.classList.remove('hide');
+ const k=st.only,lost=st.total,clean=!st.log.length;
+ const rows=st.log.map(e=>`<tr><td>${bi(e.n)}${e.note?`<small style="color:var(--sub)">${bi(e.note)}</small>`:''}</td><td class="n ${e.stop?'stopk':'wk'}">${e.stop?'中止':e.pts?'−'+e.pts:'保留'}</td><td>${bi(e.e||'')}</td></tr>`).join('');
+ R.innerHTML=`<div style="color:var(--pink)">場面別練習 / Latihan per adegan</div><h2>${k}. ${esc(S[k][0])}<span class="id">${esc(T(S[k][0]))}</span></h2>
+ <div class="verdict">${clean?L2('減点なしでクリア','Lulus tanpa pengurangan','okk'):st.stop?L2('中止の操作がありました','Ada pelanggaran yang menghentikan ujian','stopk'):L2(`減点 ${lost}点`,`Pengurangan ${lost} poin`,'wk')}</div>
+ ${rows?`<table class="stack" style="margin-top:14px"><thead><tr><th>減点細目 / Pelanggaran</th><th>点数 / Poin</th><th>解説 / Penjelasan</th></tr></thead><tbody>${rows}</tbody></table>`:''}
+ <div class="modes" style="max-width:640px"><button class="btn" id="again">もう一度この場面<span class="id">Ulangi adegan ini</span></button><button class="btn ghost" id="home">モード選択へ<span class="id">Pilih mode</span></button></div>`;
+ $('#again').onclick=()=>start('practice',k);$('#home').onclick=()=>{R.classList.add('hide');$('#start').classList.remove('hide');showWho();scrollTo(0,0)};scrollTo(0,0)}
+const VK=document.title.includes('トラック')?'truck':'car';
+let SES=GS.session(),expired=false;
+const MSG={
+ config:['接続先がまだ設定されていません。管理者に連絡してください。','Koneksi belum diatur. Hubungi admin.'],
+ empty:['IDとパスワードを入力してください。','Masukkan ID dan kata sandi.'],
+ wrong:['IDかパスワードが違います。','ID atau kata sandi salah.'],
+ net:['通信できませんでした。電波を確認して、もう一度試してください。','Gagal terhubung. Periksa sinyal lalu coba lagi.'],
+ expired:['ログインが無効になりました。もう一度ログインしてください。','Login tidak berlaku lagi. Silakan masuk kembali.']};
+function loginMsg(k){const m=$('#loginMsg');m.innerHTML=k?`${esc(MSG[k][0])}<span class="id">${esc(MSG[k][1])}</span>`:''}
+function localCounts(){try{return JSON.parse(localStorage.getItem('gs_local_'+VK+'_'+(SES?SES.login_id:''))||'{}')}catch(e){return{}}}
+function showWho(){SES=GS.session();const lb=$('#loginBox'),wb=$('#whoBox');
+ if(SES){lb.classList.add('hide');wb.classList.remove('hide');$('#whoName').textContent=`${SES.name}（${SES.login_id}）`;const c=localCounts();$('#whoCount').textContent=`この端末での練習回数 / Jumlah latihan di perangkat ini：本番 ${c.exam||0}回・練習 ${c.practice||0}回・場面別 ${c.scene||0}回`}
+ else{lb.classList.remove('hide');wb.classList.add('hide');if(expired){expired=false;loginMsg('expired')}else if(!GS.ready())loginMsg('config')}}
+function shake(el){el.focus();el.classList.add('need');setTimeout(()=>el.classList.remove('need'),450)}
+let loggingIn=false;
+async function login(ev){ev.preventDefault();if(loggingIn)return;const id=$('#idIn').value.trim(),pw=$('#pwIn').value.trim();
+ if(!GS.ready()){loginMsg('config');return}
+ if(!id||!pw){loginMsg('empty');shake(id?$('#pwIn'):$('#idIn'));return}
+ loggingIn=true;const b=$('#loginGo');b.disabled=true;loginMsg('');
+ try{const d=await GS.login(id,pw);if(d){$('#pwIn').value='';showWho()}else{loginMsg('wrong');shake($('#pwIn'))}}
+ catch(e){loginMsg(e.code==='config'?'config':'net')}
+ loggingIn=false;b.disabled=false}
+$('#loginForm').addEventListener('submit',login);
+$('#logout').onclick=()=>{GS.logout();$('#idIn').value='';$('#pwIn').value='';loginMsg('');showWho();$('#idIn').focus()};
+showWho();
+function record(mode,only){const k=mode==='exam'?'exam':only!=null?'scene':'practice';
+ try{const c=localCounts();c[k]=(c[k]||0)+1;localStorage.setItem('gs_local_'+VK+'_'+(SES?SES.login_id:''),JSON.stringify(c))}catch(e){}
+ showWho();GS.log(VK,k,only).then(ok=>{if(ok===false){GS.logout();expired=true;if(!$('#start').classList.contains('hide'))showWho()}})}
+function needLogin(){if(GS.session())return false;showWho();scrollTo({top:0,behavior:'smooth'});shake($('#idIn'));return true}
+document.querySelectorAll('.mode[data-mode]').forEach(b=>b.onclick=()=>{if(!needLogin())start(b.dataset.mode)});
+$('#scnList').innerHTML=S.map(([n],i)=>`<button type="button" data-k="${i}">${i}. ${esc(n)}<span class="id">${esc(T(n))}</span></button>`).join('');
+$('#scnBtn').onclick=()=>{$('#scnBox').classList.toggle('hide');$('#scnBox').scrollIntoView({block:'nearest',behavior:'smooth'})};
+$('#scnList').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(!needLogin())start('practice',+b.dataset.k)});
+$('#fast').onclick=()=>{G=G===1?2:1;$('#fast').firstChild.textContent=G===2?'倍速 ON':'倍速 OFF'};
+$('#voice').onclick=()=>{voiceOn=!voiceOn;$('#voice').firstChild.textContent=voiceOn?'音声 ON':'音声 OFF';if(!voiceOn&&'speechSynthesis' in window)speechSynthesis.cancel()};
+$('#view').onclick=()=>{view=view==='driver'?'chase':'driver'};
+$('#quit').onclick=()=>{if(!st)return;st.abort=true;if(st.rej)st.rej(ABORT)};
+}
+</script>
+</body>
+</html>

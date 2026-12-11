@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>管理画面｜外免切替 実技試験シミュレーター</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15121a);--card:light-dark(#fff,#221c26);--soft:light-dark(#fdf0f5,#2c2230);--ink:light-dark(#1a1418,#f3eef2);--sub:light-dark(#4a4048,#cfc4cc);--line:light-dark(#e6d6de,#43384a);--pink:#e2447c;--pink2:#f28cb1;--ok:light-dark(#137a43,#4fd18b);--stop:light-dark(#c4202b,#ff6b72)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.6 "Yu Gothic","游ゴシック",YuGothic,"Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif}
+.bar{background:linear-gradient(90deg,var(--pink),var(--pink2));color:#fff;padding:12px max(3vw,14px)}
+.bar h1{margin:0;font-size:clamp(18px,2.6vw,24px);font-weight:900}
+main{max-width:1240px;margin:0 auto;padding:clamp(14px,2.5vw,28px) max(3vw,14px)}
+h2{font-size:22px;margin:0 0 10px;font-weight:900}h3{font-size:18px;margin:0 0 8px;font-weight:900}p{margin:0 0 10px}
+.box{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:18px 20px;margin-bottom:16px}.soft{background:var(--soft);border:0}
+button{font:inherit;font-weight:900;cursor:pointer;border-radius:10px;min-height:40px;padding:6px 16px;background:var(--pink);color:#fff;border:0}
+button.ghost{background:transparent;color:var(--pink);border:2px solid var(--pink)}
+button.sm{min-height:32px;padding:2px 10px;font-size:14px}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus{outline:3px solid var(--pink);outline-offset:2px}
+input{font:inherit;font-size:17px;padding:8px 12px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px}
+.rowf{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.rowf input{flex:1 1 220px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top;white-space:nowrap}th{background:var(--soft);font-weight:900}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.off td{color:var(--sub)}
+.msg{color:var(--stop);font-weight:900;min-height:1.6em}.okk{color:var(--ok)}.sub{color:var(--sub);font-size:14px}
+.cred{font:900 22px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.04em;user-select:all}
+.tag{display:inline-block;font-size:12px;font-weight:900;border-radius:6px;padding:0 6px;border:1px solid currentColor}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div class="bar"><h1>管理画面｜外免切替 実技試験シミュレーター</h1></div>
+<main>
+<section id="gate" class="box" style="max-width:560px">
+ <h2>管理者ログイン</h2>
+ <form class="rowf" id="gateForm"><input id="adminPw" type="password" autocomplete="current-password" placeholder="管理者パスワード" aria-label="管理者パスワード"><button type="submit" id="gateGo">開く</button></form>
+ <p class="msg" id="gateMsg" role="alert"></p>
+</section>
+
+<section id="app" class="hide">
+ <div class="box">
+  <h3>ID・パスワードを発行する</h3>
+  <form class="rowf" id="newForm"><input id="newName" maxlength="60" placeholder="候補者の名前（例：Budi Santoso）" aria-label="候補者の名前"><button type="submit" id="newGo">発行</button></form>
+  <p class="msg" id="newMsg" role="alert"></p>
+ </div>
+ <div class="box soft hide" id="issued">
+  <h3 id="issuedTitle"></h3>
+  <p>このパスワードは<b>この画面でしか表示されません</b>。閉じる前に本人へ渡してください（忘れた場合は再発行できます）。</p>
+  <div class="cred" id="issuedCred"></div>
+  <div class="rowf" style="margin-top:10px"><button type="button" id="issuedCopy">コピー</button><button type="button" class="ghost" id="issuedClose">閉じる</button><span class="okk" id="issuedCopied"></span></div>
+ </div>
+ <div class="box">
+  <div class="rowf" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">練習記録 <span class="sub" id="sum"></span></h3><div class="rowf"><button type="button" class="ghost sm" id="reload">更新</button><button type="button" class="ghost sm" id="lock">管理画面を閉じる</button></div></div>
+  <p class="msg" id="listMsg" role="alert"></p>
+  <div class="scroll"><table>
+   <thead><tr><th rowspan="2">ID</th><th rowspan="2">名前</th><th colspan="3">普通車（MT）</th><th colspan="3">トラック（AT）</th><th rowspan="2" class="n">合計</th><th rowspan="2">最終練習</th><th rowspan="2">操作</th></tr>
+   <tr><th class="n">本番</th><th class="n">練習</th><th class="n">場面別</th><th class="n">本番</th><th class="n">練習</th><th class="n">場面別</th></tr></thead>
+   <tbody id="rows"></tbody></table></div>
+  <p class="sub" style="margin-top:10px">記録しているのは練習を始めた回数だけです。点数は記録していません。</p>
+ </div>
+ <div class="box hide" id="scenes">
+  <div class="rowf" style="justify-content:space-between"><h3 id="scTitle" style="margin:0"></h3><button type="button" class="ghost sm" id="scClose">閉じる</button></div>
+  <div class="scroll" id="scBody" style="margin-top:8px"></div>
+ </div>
+</section>
+</main>
+<script src="config.js"></script>
+<script src="gs.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SCN=['乗車〜発進準備','発進→外周へ合流','外周直線（速度指定）','信号交差点で右折','坂道発進','踏切','S字→クランク','一時停止の交差点','駐車車両の回避','横断歩道','見通しの悪い交差点','発着点に停車〜降車'];
+const VN={car:'普通車（MT）',truck:'トラック（AT）'};
+let PW=null; // 管理者パスワードはメモリだけに持つ（保存しない）
+const fmt=t=>{if(!t)return'—';const d=new Date(t);return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+const why=e=>e.code==='config'?'接続先がまだ設定されていません（config.js）。':/unauthorized/.test(e.message)?'管理者パスワードが違います。':e.status?'エラー：'+e.message:'通信できませんでした。もう一度試してください。';
+
+async function load(){const m=$('#listMsg');m.textContent='';
+ const list=await GS.rpc('gs_admin_list',{p_admin:PW});
+ let tot=0;
+ $('#rows').innerHTML=list.map(r=>{const t=r.car_exam+r.car_practice+r.car_scene+r.truck_exam+r.truck_practice+r.truck_scene;tot+=t;const id=esc(r.login_id);
+  return `<tr class="${r.active?'':'off'}"><td><b>${id}</b>${r.active?'':' <span class="tag">停止中</span>'}</td><td>${esc(r.name)}</td>
+  <td class="n">${r.car_exam}</td><td class="n">${r.car_practice}</td><td class="n">${r.car_scene}</td><td class="n">${r.truck_exam}</td><td class="n">${r.truck_practice}</td><td class="n">${r.truck_scene}</td>
+  <td class="n"><b>${t}</b></td><td>${fmt(r.last_at)}</td>
+  <td><button type="button" class="ghost sm" data-act="scenes" data-id="${id}" data-name="${esc(r.name)}">場面の内訳</button> <button type="button" class="ghost sm" data-act="reset" data-id="${id}" data-name="${esc(r.name)}">パスワード再発行</button> <button type="button" class="ghost sm" data-act="${r.active?'stop':'resume'}" data-id="${id}" data-name="${esc(r.name)}">${r.active?'利用停止':'利用再開'}</button></td></tr>`}).join('')||'<tr><td colspan="11">まだ誰も登録されていません。上の欄から発行してください。</td></tr>';
+ $('#sum').textContent=`${list.length}人・合計${tot}回`}
+
+function showIssued(title,d){$('#issuedTitle').textContent=title;$('#issuedCred').innerHTML=`ID：${esc(d.login_id)}<br>パスワード：${esc(d.password)}`;$('#issuedCopied').textContent='';$('#issued').classList.remove('hide');$('#issued').dataset.text=`ID：${d.login_id}\nパスワード：${d.password}`;$('#issued').scrollIntoView({block:'nearest',behavior:'smooth'})}
+$('#issuedCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#issued').dataset.text);$('#issuedCopied').textContent='コピーしました'}catch(e){$('#issuedCopied').textContent='コピーできませんでした。手で選んでコピーしてください。'}};
+$('#issuedClose').onclick=()=>{$('#issued').classList.add('hide');$('#issuedCred').textContent='';$('#issued').dataset.text=''};
+
+$('#gateForm').addEventListener('submit',async ev=>{ev.preventDefault();const v=$('#adminPw').value;const m=$('#gateMsg');if(!v){m.textContent='管理者パスワードを入力してください。';return}
+ const b=$('#gateGo');b.disabled=true;m.textContent='';PW=v;
+ try{await load();$('#adminPw').value='';$('#gate').classList.add('hide');$('#app').classList.remove('hide')}catch(e){PW=null;m.textContent=why(e)}
+ b.disabled=false});
+function lock(){PW=null;$('#rows').innerHTML='';$('#issuedClose').onclick();$('#scenes').classList.add('hide');$('#app').classList.add('hide');$('#gate').classList.remove('hide')}
+$('#lock').onclick=lock;
+$('#reload').onclick=async()=>{try{await load()}catch(e){$('#listMsg').textContent=why(e)}};
+
+$('#newForm').addEventListener('submit',async ev=>{ev.preventDefault();const n=$('#newName').value.trim();const m=$('#newMsg');if(!n){m.textContent='名前を入力してください。';return}
+ const b=$('#newGo');b.disabled=true;m.textContent='';
+ try{const d=await GS.rpc('gs_admin_create',{p_admin:PW,p_name:n});$('#newName').value='';showIssued(`${d.name} さんのID・パスワードを発行しました`,d);await load()}catch(e){m.textContent=why(e)}
+ b.disabled=false});
+
+$('#rows').addEventListener('click',async ev=>{const b=ev.target.closest('button[data-act]');if(!b)return;const id=b.dataset.id,name=b.dataset.name,act=b.dataset.act,m=$('#listMsg');m.textContent='';
+ try{
+  if(act==='scenes'){const d=await GS.rpc('gs_admin_scenes',{p_admin:PW,p_login:id});$('#scTitle').textContent=`${name}（${id}）の場面別練習`;
+   $('#scBody').innerHTML=d.length?`<table><thead><tr><th>車</th><th>場面</th><th class="n">回数</th><th>最終練習</th></tr></thead><tbody>${d.map(r=>`<tr><td>${esc(VN[r.vehicle]||r.vehicle)}</td><td>${r.scene==null?'—':esc(r.scene+'. '+(SCN[r.scene]||''))}</td><td class="n">${r.cnt}</td><td>${fmt(r.last_at)}</td></tr>`).join('')}</tbody></table>`:'<p>場面別練習の記録はまだありません。</p>';
+   $('#scenes').classList.remove('hide');$('#scenes').scrollIntoView({block:'nearest',behavior:'smooth'})}
+  else if(act==='reset'){if(!confirm(`${name}（${id}）のパスワードを再発行します。今のパスワードは使えなくなります。よろしいですか？`))return;
+   const d=await GS.rpc('gs_admin_reset',{p_admin:PW,p_login:id});showIssued(`${name} さんのパスワードを再発行しました`,d)}
+  else{const on=act==='resume';if(!on&&!confirm(`${name}（${id}）の利用を停止します。本人はログインできなくなります（記録は残ります）。よろしいですか？`))return;
+   await GS.rpc('gs_admin_set_active',{p_admin:PW,p_login:id,p_active:on});await load()}
+ }catch(e){m.textContent=why(e)}});
+$('#scClose').onclick=()=>$('#scenes').classList.add('hide');
+if(!GS.ready())$('#gateMsg').textContent='接続先がまだ設定されていません（config.js）。';
+}
+</script>
+</body>
+</html>

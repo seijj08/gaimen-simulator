@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>外免切替 実技試験シミュレーター</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15121a);--card:light-dark(#fff,#221c26);--ink:light-dark(#1a1418,#f3eef2);--sub:light-dark(#4a4048,#cfc4cc);--idc:light-dark(#2f5f8a,#9cc8ef);--line:light-dark(#e6d6de,#43384a);--pink:#e2447c;--pink2:#f28cb1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:700 16px/1.55 "Yu Gothic","游ゴシック",YuGothic,"Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif}
+.id{display:block;font-weight:500;font-size:.86em;color:var(--idc);line-height:1.4}
+.bar{background:linear-gradient(90deg,var(--pink),var(--pink2));color:#fff;padding:14px max(3vw,14px)}
+.bar h1{margin:0;font-size:clamp(20px,3vw,26px);font-weight:900;line-height:1.25}.bar .id{color:#fff}
+main{max-width:860px;margin:0 auto;padding:clamp(18px,4vw,36px) max(3vw,14px)}
+h2{font-size:clamp(22px,3.4vw,30px);margin:0 0 16px;font-weight:900;line-height:1.25}
+.pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.pick a{display:block;text-decoration:none;color:var(--ink);background:var(--card);border:3px solid var(--line);border-radius:16px;padding:22px 20px}
+.pick a:hover,.pick a:focus-visible{border-color:var(--pink);outline:none}
+.pick b{display:block;font-size:24px;color:var(--pink);font-weight:900}
+.pick span{color:var(--sub);font-size:15px}
+@media(max-width:600px){.pick{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="bar"><h1>外免切替 実技試験シミュレーター<span class="id">Simulator Ujian Praktik Konversi SIM Asing</span></h1></div>
+<main>
+ <h2>練習する車を選んでください<span class="id">Pilih kendaraan untuk latihan</span></h2>
+ <div class="pick">
+  <a href="car.html"><b>普通車（MT）</b><span>普通免許の実技試験<span class="id">Mobil biasa (manual)</span></span></a>
+  <a href="truck.html"><b>トラック（AT）</b><span>準中型・中型免許の実技試験<span class="id">Truk (matik)</span></span></a>
+ </div>
+</main>
+</body>
+</html>
