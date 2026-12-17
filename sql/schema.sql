@@ -1,5 +1,6 @@
 -- 外免切替 実技試験シミュレーター：ID・パスワードと練習記録
 -- Supabase の SQL Editor に全文を貼り付けて Run してください。
+-- 新しく作るときだけ使います。続けて 02_admin_scope.sql も実行します（本番は適用後にこのファイルを再実行しないこと）。
 -- 最後の行の「ここに管理者パスワード」を、石橋さんが決めたパスワードに書き換えてから実行します。
 
 create extension if not exists pgcrypto with schema extensions;

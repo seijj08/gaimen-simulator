@@ -1,4 +1,5 @@
 // 動作確認用の模擬サーバー（本番では使わない）。
+// 注意: 管理者ごとの閲覧範囲（02_admin_scope.sql）には未対応。admin-all.html はこのサーバーでは開けない。
 // Supabase の代わりに sql/schema.sql の関数と同じ応答を返し、画面のファイルも配信する。
 // 使い方: node dev/mock-server.js [port]   → http://localhost:8131/
 // 管理者パスワード（テスト用）: test-admin
