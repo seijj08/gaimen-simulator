@@ -56,7 +56,7 @@ tr.off td{color:var(--sub)}
   <div class="rowf" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">練習記録 <span class="sub" id="sum"></span></h3><div class="rowf"><button type="button" class="ghost sm" id="reload">更新</button><button type="button" class="ghost sm" id="lock">管理画面を閉じる</button></div></div>
   <p class="msg" id="listMsg" role="alert"></p>
   <div class="scroll"><table>
-   <thead><tr><th rowspan="2">ID</th><th rowspan="2">名前</th><th colspan="3">普通車（MT）</th><th colspan="3">トラック（AT）</th><th rowspan="2" class="n">合計</th><th rowspan="2">最終練習</th><th rowspan="2">操作</th></tr>
+   <thead><tr><th rowspan="2">ID</th><th rowspan="2">名前</th><th colspan="3">普通車（MT・AT）</th><th colspan="3">トラック（AT）</th><th rowspan="2" class="n">合計</th><th rowspan="2">最終練習</th><th rowspan="2">操作</th></tr>
    <tr><th class="n">本番</th><th class="n">練習</th><th class="n">場面別</th><th class="n">本番</th><th class="n">練習</th><th class="n">場面別</th></tr></thead>
    <tbody id="rows"></tbody></table></div>
   <p class="sub" style="margin-top:10px">記録しているのは練習を始めた回数だけです。点数は記録していません。</p>
@@ -74,7 +74,7 @@ tr.off td{color:var(--sub)}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SCN=['乗車〜発進準備','発進→外周へ合流','外周直線（速度指定）','信号交差点で右折','坂道発進','踏切','S字→クランク','一時停止の交差点','駐車車両の回避','横断歩道','見通しの悪い交差点','発着点に停車〜降車'];
-const VN={car:'普通車（MT）',truck:'トラック（AT）'};
+const VN={car:'普通車（MT・AT）',truck:'トラック（AT）'};
 let PW=null; // 管理者パスワードはメモリだけに持つ（保存しない）
 const fmt=t=>{if(!t)return'—';const d=new Date(t);return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
 const why=e=>e.code==='config'?'接続先がまだ設定されていません（config.js）。':/unauthorized/.test(e.message)?'管理者パスワードが違います。':e.status?'エラー：'+e.message:'通信できませんでした。もう一度試してください。';
